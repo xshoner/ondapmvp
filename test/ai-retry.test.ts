@@ -7,7 +7,7 @@ const noSleep = { sleep: async () => {}, log: () => {} };
 const s = (...models: string[]): AiSlot[] => models.map((model, i) => ({ name: `k${i}`, model, key: 'x' }));
 
 test('키 3개: 순서·모델명, 키 없는 슬롯은 건너뛴다', () => {
-  assert.deepEqual(aiSlots({}).map((x) => x.model), ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+  assert.deepEqual(aiSlots({}).map((x) => x.model), ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite']);
   assert.deepEqual(configuredSlots({ ondap_ai: 'a', dapcue3: 'c', dapcue2: ' ' }).map((x) => x.name), ['ondap_ai', 'dapcue3']);
   assert.equal(aiSlots({ ONDAP_AI_MODEL: 'm' })[0].model, 'm');
 });

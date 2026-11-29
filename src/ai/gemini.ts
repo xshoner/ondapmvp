@@ -1,5 +1,5 @@
 // Gemini 호출 (서버 전용)
-// 키 3개를 차례로 쓴다: ondap_ai(ONDAP_AI_MODEL, 기본 gemini-3.1-flash-lite) → dapcue2(gemini-3.5-flash-lite) → dapcue3(gemini-3.8-flash)
+// 키 3개를 차례로 쓴다: ondap_ai(ONDAP_AI_MODEL, 기본 gemini-3.1-flash-lite) → dapcue2(gemini-3.5-flash-lite) → dapcue3(gemini-3.5-flash-lite)
 // 일시 오류(429·500·503·504)는 잠깐 기다렸다 같은 키로 다시 시도하고, 그래도 안 되면 다음 키로 넘어간다.
 // 사용자에게는 세 키가 모두 실패했을 때만 오류를 알린다.
 
@@ -19,7 +19,7 @@ export function aiSlots(env: Record<string, string | undefined> = process.env): 
   return [
     { name: 'ondap_ai', model: env.ONDAP_AI_MODEL || 'gemini-3.1-flash-lite' },
     { name: 'dapcue2', model: 'gemini-3.5-flash-lite' },
-    { name: 'dapcue3', model: 'gemini-3.8-flash' },
+    { name: 'dapcue3', model: 'gemini-3.5-flash-lite' },
   ].map((s) => ({ ...s, key: env[s.name]?.trim() || undefined }));
 }
 
