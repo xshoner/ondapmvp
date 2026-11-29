@@ -14,6 +14,14 @@ import type { SyncPreviewResult } from '../../cafe24/sync-preview.ts';
 import { FACTOR_IDS } from '../../recommendation/contracts.ts';
 import { FACTOR_NAMES, won } from './types.ts';
 
+const FACTOR_BASIS_EXAMPLES: Record<FactorId, string> = {
+  skill: '예: 생산자 소개 자료에서 20년 제작 경력과 전수 이력을 확인했습니다.',
+  locality: '예: 원산지 표시와 생산자 자료에서 특정 지역에서 생산됨을 확인했습니다.',
+  distribution: '예: 생산자 자료에서 연간 생산량, 공급 주기와 판매처를 확인했습니다.',
+  history: '예: 제조사 연혁에서 제조 시작 연도와 현재까지 이어진 제조 방식을 확인했습니다.',
+  story: '예: 상품 소개 자료에서 지역의 문화·장소·인물과 상품의 연결을 확인했습니다.',
+};
+
 export interface AdminWorkbenchProps {
   services: RecommendationServices;
   syncServices?: AdminSyncUiServices;
@@ -1465,7 +1473,7 @@ export function CoreAdminWorkbench({
                         data-factor-basis={factorId}
                         value={fa.basis}
                         onChange={(e) => handleBasisChange(factorId, e.target.value)}
-                        placeholder="상세페이지 연혁, 산지 표기, 생산 공정 등 구체적인 확인 근거를 적어 주세요."
+                        placeholder={FACTOR_BASIS_EXAMPLES[factorId]}
                         style={{
                           width: '100%',
                           padding: '8px 10px',
