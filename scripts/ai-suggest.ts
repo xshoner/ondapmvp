@@ -8,7 +8,7 @@ import { buildPrompt, normalizeSuggestion, suggestionSchema } from '../src/ai/su
 import { generateJson } from '../src/ai/gemini.ts';
 
 const env = loadEnv();
-for (const k of ['ondap_ai', 'ONDAP_AI_MODEL']) if (env[k] && !process.env[k]) process.env[k] = env[k];
+for (const k of ['ondap_ai', 'dapcue2', 'dapcue3', 'ONDAP_AI_MODEL']) if (env[k] && !process.env[k]) process.env[k] = env[k];
 
 const productNo = Number(process.argv[2]);
 const catalog = loadCatalog();

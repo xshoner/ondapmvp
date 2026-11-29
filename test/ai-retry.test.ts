@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aiModels, callWithRetry } from '../src/ai/gemini.ts';
+import { aiSlots, callWithRetry, configuredSlots, type AiSlot } from '../src/ai/gemini.ts';
 
 const fail = (status: number) => Object.assign(new Error(`HTTP ${status}`), { status });
 const noSleep = { sleep: async () => {}, log: () => {} };
+const s = (...models: string[]): AiSlot[] => models.map((model, i) => ({ name: `k${i}`, model, key: 'x' }));
 
-test('모델 목록: 기본 + 대체, 중복·빈 값 제거', () => {
-  assert.deepEqual(aiModels({}), ['gemini-3.1-flash-lite', 'gemini-flash-latest']);
-  assert.deepEqual(aiModels({ ONDAP_AI_MODEL: 'a', ONDAP_AI_FALLBACK_MODEL: 'a' }), ['a']);
-  assert.deepEqual(aiModels({ ONDAP_AI_MODEL: 'a', ONDAP_AI_FALLBACK_MODEL: '' }), ['a']);
+test('키 3개: 순서·모델명, 키 없는 슬롯은 건너뛴다', () => {
+  assert.deepEqual(aiSlots({}).map((x) => x.model), ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+  assert.deepEqual(configuredSlots({ ondap_ai: 'a', dapcue3: 'c', dapcue2: ' ' }).map((x) => x.name), ['ondap_ai', 'dapcue3']);
+  assert.equal(aiSlots({ ONDAP_AI_MODEL: 'm' })[0].model, 'm');
 });
 
 test('503이면 기다렸다 다시 시도해서 성공', async () => {
   let n = 0;
   const waits: number[] = [];
-  const r = await callWithRetry(['m1'], async () => (++n < 3 ? Promise.reject(fail(503)) : '{"ok":1}'), {
+  const r = await callWithRetry(s('m1'), async () => (++n < 3 ? Promise.reject(fail(503)) : '{"ok":1}'), {
     sleep: async (ms) => { waits.push(ms); },
     log: () => {},
   });
@@ -25,7 +26,7 @@ test('503이면 기다렸다 다시 시도해서 성공', async () => {
 
 test('기본 모델이 계속 503이면 대체 모델로 넘어간다', async () => {
   const calls: string[] = [];
-  const r = await callWithRetry(['m1', 'm2'], async (m) => {
+  const r = await callWithRetry(s('m1', 'm2'), async ({ model: m }) => {
     calls.push(m);
     if (m === 'm1') throw fail(503);
     return 'ok';
@@ -36,7 +37,7 @@ test('기본 모델이 계속 503이면 대체 모델로 넘어간다', async ()
 
 test('404는 재시도하지 않고 바로 다음 모델', async () => {
   const calls: string[] = [];
-  await callWithRetry(['m1', 'm2'], async (m) => {
+  await callWithRetry(s('m1', 'm2'), async ({ model: m }) => {
     calls.push(m);
     if (m === 'm1') throw fail(404);
     return 'ok';
@@ -46,14 +47,14 @@ test('404는 재시도하지 않고 바로 다음 모델', async () => {
 
 test('모두 실패하면 이해하기 쉬운 메시지', async () => {
   await assert.rejects(
-    callWithRetry(['m1', 'm2'], async () => { throw fail(503); }, noSleep),
-    /AI 서버가 지금 붐빕니다.*\[503\].*m1, m2/,
+    callWithRetry(s('m1', 'm2'), async () => { throw fail(503); }, noSleep),
+    /키 2개가 모두.*붐빕니다.*\[503\]/,
   );
-  await assert.rejects(callWithRetry(['m1'], async () => { throw fail(403); }, noSleep), /ondap_ai를 확인/);
+  await assert.rejects(callWithRetry(s('m1'), async () => { throw fail(403); }, noSleep), /dapcue2·dapcue3를 확인/);
 });
 
 test('빈 응답도 실패로 보고 다음 모델', async () => {
-  const r = await callWithRetry(['m1', 'm2'], async (m) => (m === 'm1' ? '' : 'ok'), noSleep);
+  const r = await callWithRetry(s('m1', 'm2'), async ({ model: m }) => (m === 'm1' ? '' : 'ok'), noSleep);
   assert.equal(r.model, 'm2');
 });
 
@@ -61,7 +62,7 @@ test('시간 초과는 같은 모델로 다시 기다리지 않고 다음 모델
   const calls: string[] = [];
   const timeout = () => Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' });
   await assert.rejects(
-    callWithRetry(['a', 'b'], async (m) => { calls.push(m); throw timeout(); }, { sleep: async () => {}, log: () => {} }),
+    callWithRetry(s('a', 'b'), async ({ model: m }) => { calls.push(m); throw timeout(); }, { sleep: async () => {}, log: () => {} }),
     /너무 늦습니다/,
   );
   assert.deepEqual(calls, ['a', 'b']);

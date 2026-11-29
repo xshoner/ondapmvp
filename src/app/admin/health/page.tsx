@@ -1,8 +1,24 @@
+import { Suspense } from 'react';
+import { checkSlots } from '@/ai/gemini.ts';
 import { getOperationalHealth } from '@/data/operations-repository.ts';
 import { kstLabel } from '@/lib/kst.ts';
 import { PaymentIssues } from './payment-issues.tsx';
 
 export const dynamic = 'force-dynamic';
+
+async function AiKeyStatus() {
+  const rows = await checkSlots();
+  return (
+    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 6 }}>
+      {rows.map((r, i) => (
+        <li key={r.name}>
+          <span aria-hidden style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', marginRight: 8, background: r.ok ? '#2e7d32' : '#d32f2f' }} />
+          {i + 1}번 키 <b>{r.model}</b> <span className="small muted">({r.name})</span> — <span style={{ color: r.ok ? '#2e7d32' : '#d32f2f' }}>{r.detail}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -73,6 +89,14 @@ export default async function HealthPage({ searchParams }: { searchParams: Searc
           </a>
         </div>
         <PaymentIssues issues={c24?.issues ?? []} />
+      </section>
+
+      <section className="panel">
+        <h2>AI 키 (Gemini)</h2>
+        <p className="small muted">1번 키가 실패하면 2번, 2번이 실패하면 3번 키를 자동으로 씁니다. 화면을 열 때마다 각 키에 짧은 요청을 보내 확인합니다.</p>
+        <Suspense fallback={<p>확인 중…</p>}>
+          <AiKeyStatus />
+        </Suspense>
       </section>
 
       <section className="panel">

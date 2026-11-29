@@ -5,7 +5,7 @@ import { dataSource } from '../../../lib/supabase/env.ts';
 import { cafe24ConfigFromEnv, fetchAllProducts, fetchProductDescription } from '../../../cafe24/client.ts';
 import { getCatalog, getFormalityData, getSyncInfo, saveFormalityEvidenceItem, saveLocalFormalityProducts, saveProducts } from '../../../data/repository.ts';
 import { validateProductSnapshot } from '../../../cafe24/sync-rules.ts';
-import { generateJson } from '../../../ai/gemini.ts';
+import { configuredSlots, generateJson } from '../../../ai/gemini.ts';
 import { initialPolicy, productRarity, RARE_FACTORS, type FormalityInput, type RareFactor } from '../../../engine/eligibility.ts';
 import { assessPilotEvent, evidenceFromIntake, findTopEventScenarios, groundedFactors, LEVELS, type IntakeFactors, type RecommendedScenario } from '../../../engine/formality-intake.ts';
 import type { Cafe24Product } from '../../../engine/types.ts';
@@ -83,8 +83,8 @@ export async function suggestIntake(no: number, description: string): Promise<In
   if (typeof description !== 'string' || !description.trim() || description.length > 12000) {
     throw new Error('상품 설명을 먼저 불러오거나 입력해 주세요.');
   }
-  if (!process.env.ondap_ai?.trim()) {
-    throw new Error('Gemini API 키가 설정되지 않았습니다 (ondap_ai 확인 필요). 부족한 항목은 직접 입력해 주세요.');
+  if (!configuredSlots().length) {
+    throw new Error('Gemini API 키가 설정되지 않았습니다 (ondap_ai·dapcue2·dapcue3 확인 필요). 부족한 항목은 직접 입력해 주세요.');
   }
 
   const keys = Object.keys(RARE_FACTORS) as RareFactor[];
