@@ -1,7 +1,7 @@
 import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import type { PolicyDocument, ProductAssessment, ProductSnapshot, RecommendationPolicy } from './contracts.ts';
+import type { PolicyDocument, ProductAssessment, ProductSnapshot } from './contracts.ts';
 import { parseProductAssessment, parseRecommendationPolicy } from './validation.ts';
 import { assertReviewable, checkRevision, excludedEvents, nextTimestamp, policyFromConfig, storedFactors, StoreError, type CoreData, type CoreStore } from './store.ts';
 

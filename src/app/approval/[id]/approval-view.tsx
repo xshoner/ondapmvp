@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ApprovalDraft, ApprovalDraftEditable, ApprovalDocumentModel } from '@/approval/types.ts';
-import { buildDocumentModel, validateQuantity } from '@/approval/calc.ts';
+import { buildDocumentModel } from '@/approval/calc.ts';
 import { resultHref, won } from '@/lib/result-query.ts';
 import { createApprovalAutosave, type SaveStatus } from '@/approval/autosave.ts';
 import { ApprovalPreview } from './approval-preview.tsx';

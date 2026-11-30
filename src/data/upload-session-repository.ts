@@ -3,7 +3,7 @@
 // 서버에서 파일 무결성(PNG 시그니처, 픽셀 규격, 용량) 검증 후 원자적으로 확정한다.
 
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, renameSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dataDir } from '../lib/paths.ts';
 import { dataSource } from '../lib/supabase/env.ts';

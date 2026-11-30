@@ -14,24 +14,6 @@ export function RememberQuery({ query }: { query: ResultQuery }) {
   return null;
 }
 
-// 조건 칩 창(<details class="cond">)은 바깥을 누르거나 Esc를 누르면 닫는다
-export function CloseCondOnOutside() {
-  useEffect(() => {
-    const close = (e: Event) => {
-      for (const d of document.querySelectorAll<HTMLDetailsElement>('details.cond[open]')) {
-        if (e instanceof KeyboardEvent ? e.key === 'Escape' : !d.contains(e.target as Node)) d.open = false;
-      }
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, []);
-  return null;
-}
-
 export function SavePickButton({ pick, variant }: { pick: Omit<SavedPick, 'savedAt'>; variant: 'overlay' | 'inline' }) {
   const [on, setOn] = useState(false);
   useEffect(() => setOn(isPicked(pick.productNo)), [pick.productNo]);

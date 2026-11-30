@@ -1,4 +1,4 @@
-import type { Catalog, Relation, ProductAttributes, EventType } from './types.ts';
+import type { Catalog, Relation, ProductAttributes } from './types.ts';
 
 export const OCCASIONS = { funeral: '장례', wedding: '결혼', longevity: '회갑/칠순', birth: '출산', promotion: '승진/취임', opening: '신축/개업', thanks: '감사', birthday: '생일', ceremony: '공식 개막식·기념식', conference: '학술·기관 행사', anniversary: '창립기념', holiday: '명절' } as const;
 export const SENDERS = { unknown: '미입력', personal: '개인', company: '기업', organization: '단체', public: '공공기관' } as const;

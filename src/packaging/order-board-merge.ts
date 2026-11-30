@@ -5,7 +5,6 @@ import {
   isOrderCanceled,
   isOrderPaid,
   type Cafe24AdminOrder,
-  type Cafe24AdminOrderItem,
 } from '../cafe24/admin-orders.ts';
 import {
   extractAllDesignCodes,

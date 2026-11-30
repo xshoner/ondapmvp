@@ -351,7 +351,6 @@ export function buildDocumentModel(draft: ApprovalDraft): ApprovalDocumentModel 
     budgetKind = 'per_item';
     const perItemLimit = queryBudget;
     const refLimit = perItemLimit * quantity;
-    const diff = refLimit - itemTotal;
 
     if (unitPrice > perItemLimit) {
       isBudgetOver = true;

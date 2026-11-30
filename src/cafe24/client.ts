@@ -349,10 +349,6 @@ export function resolvePackagingOptionFromVariants(
 // 옵션 가격 메모리 캐시 (TTL 60초)
 const optionPriceCache = new Map<number, { data: PackagingOptionResolution; expiresAt: number }>();
 
-export function clearOptionPriceCache(): void {
-  optionPriceCache.clear();
-}
-
 /**
  * 특정 상품의 포장 디자인 서비스 옵션 추가금액 조회
  */

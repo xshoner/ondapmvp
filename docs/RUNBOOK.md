@@ -356,7 +356,7 @@
 | `src/app/packaging/` | 고객 포장 꾸미기(편집기 `packaging-editor.tsx`, 캔버스 `sticker-canvas.tsx`, 저장 `actions.ts`, 상품 고르기 `pick/`) |
 | `src/app/admin/packaging/` | 관리자 포장 디자인(접수 목록, 자산 관리, 인쇄 파일 내려받기 라우트) |
 | `public/packaging/` | 예시 포장 스타일·스티커 이미지 |
-| `src/app/` | 고객·관리자·로그인 화면, 서버 액션(`admin/actions.ts`) |
+| `src/app/` | 고객·관리자·로그인 화면, 서버 액션(각 화면 폴더의 `actions.ts`) |
 | `src/lib/admin-guard.ts`, `safe-next.ts`, `supabase/` | 관리자 권한, 리다이렉트 검사, Supabase 클라이언트 |
 | `src/proxy.ts` | 관리자 경로 세션 갱신 |
 | `supabase/` | 마이그레이션(테이블·RLS), seed |

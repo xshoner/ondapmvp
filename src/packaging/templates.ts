@@ -2,8 +2,6 @@ import type { DesignCategory, DesignImage, GiftPurpose, StickerShape, StickerSiz
 import type { EditorImageLayer, EditorLayer } from '../app/packaging/editor-types.ts';
 import type { FontId } from './rules.ts';
 
-const newId = () => 'l' + Math.random().toString(36).slice(2, 9);
-
 /**
  * 보내는 사람 포맷터
  * 고객이 입력한 성함/호칭을 그대로 반환합니다.
@@ -320,7 +318,6 @@ function makeLayers(options: {
   const {
     imageUrl,
     mainText,
-    defaultSenderSuffix,
     font,
     textColor,
     stroke = null,

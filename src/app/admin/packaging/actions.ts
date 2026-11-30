@@ -10,7 +10,7 @@ async function safeRevalidatePath(path: string, type?: 'layout' | 'page') {
   }
 }
 import {
-  atomicLinkDesignToOrder, deleteAsset, getDesign, getDesignsByCodes, getDesignsByOrderNo, getPackagingAssets, listDesigns, saveAsset, updateDesign, updateDesignsStatus, uploadAssetFile, type AssetKind,
+  atomicLinkDesignToOrder, deleteAsset, getDesign, getDesignsByCodes, getPackagingAssets, listDesigns, saveAsset, updateDesign, updateDesignsStatus, uploadAssetFile, type AssetKind,
 } from '../../../data/packaging-repository.ts';
 import { MAX_ACTIVE, canActivate, isCategory, normalizeDesignCode, sanitizeIsoDate } from '../../../packaging/rules.ts';
 import type { DesignImage, DesignStatus, DesignText, PackagingStyle } from '../../../packaging/types.ts';
@@ -167,51 +167,6 @@ export async function updateDesignsStatusAction(rawCodes: string[], status: stri
   } catch (e) {
     return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
-}
-
-// 카페24 주문 상세 붙여넣기 결과로 주문번호를 잇는다. '접수' 상태였으면 '주문 확인'으로 올린다 (다른 상태는 그대로)
-export async function linkOrdersAction(links: { code: string; orderNo: string }[]): Promise<{ ok: true; results: { code: string; ok: boolean; message: string }[] } | { ok: false; message: string }> {
-  const no = await denied();
-  if (no) return no;
-  if (!Array.isArray(links) || links.length === 0 || links.length > 200) return { ok: false, message: '잇을 주문이 없거나 너무 많습니다 (200건까지).' };
-  const results: { code: string; ok: boolean; message: string }[] = [];
-  for (const l of links) {
-    const code = normalizeDesignCode(String(l?.code ?? ''));
-    const orderNo = String(l?.orderNo ?? '').trim();
-    if (!code || !orderNo || !ORDER_NO.test(orderNo)) {
-      results.push({ code: String(l?.code ?? ''), ok: false, message: '코드나 주문번호 형식이 맞지 않습니다.' });
-      continue;
-    }
-    try {
-      const [d] = await listDesigns({ code, limit: 1, includePending: true });
-      if (!d) {
-        results.push({ code, ok: false, message: '접수를 찾을 수 없습니다.' });
-        continue;
-      }
-      if (d.status === 'pending') {
-        // 결제 대기 건은 카페24 결제 확인을 먼저 거쳐야 한다
-        try {
-          const { processSingleOrder } = await import('../../../cafe24/intake-worker.ts');
-          const decision = await processSingleOrder(orderNo, 1, 8000, code);
-          if (decision.status === 'confirmed' || decision.status === 'already_confirmed') {
-            results.push({ code, ok: true, message: '카페24 결제 확인 완료 · 주문 확인' });
-          } else {
-            results.push({ code, ok: false, message: `카페24 결제 미확인: ${decision.message}` });
-          }
-        } catch (err) {
-          results.push({ code, ok: false, message: `결제 대기 건은 카페24 결제 확인이 필요합니다: ${err instanceof Error ? err.message : String(err)}` });
-        }
-        continue;
-      }
-      const status = d.status === 'received' ? 'order_confirmed' : d.status;
-      await updateDesign(code, { status, orderNo, memo: d.memo });
-      results.push({ code, ok: true, message: d.status === 'received' ? '주문번호 연결 · 주문 확인' : '주문번호 연결' });
-    } catch (e) {
-      results.push({ code, ok: false, message: e instanceof Error ? e.message : String(e) });
-    }
-  }
-  await safeRevalidatePath('/admin', 'layout');
-  return { ok: true, results };
 }
 
 // 인쇄 시트 QR을 찍으면 그 건을 '인쇄 완료'로. 되돌리기용으로 바꾸기 전 상태를 돌려준다

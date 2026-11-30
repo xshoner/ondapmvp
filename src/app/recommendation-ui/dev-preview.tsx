@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import type { ErrorCode, RecommendationRequest, RecommendationResponse } from '@/recommendation/contracts.ts';
+import type { ErrorCode, RecommendationResponse } from '@/recommendation/contracts.ts';
 import { coreUiFixtures } from './fixtures.ts';
 import { createMockRecommendationServices } from './mock-services.ts';
 import { CustomerRecommendationView } from './customer-view.tsx';

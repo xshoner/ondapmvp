@@ -14,7 +14,6 @@ import { cleanTargeting } from '@/packaging/presets.ts';
 import { recordOperation } from '@/data/operations-repository.ts';
 import {
   MAX_CARD_PRINT_BYTES,
-  MAX_PRINT_BYTES,
   MAX_STICKER_PRINT_BYTES,
   cardPrintPixels,
   generateDesignCode,

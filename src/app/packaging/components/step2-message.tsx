@@ -9,7 +9,6 @@ import {
   cardPrintPixels,
   fillPlaceholders,
   printPixels,
-  type FontId,
 } from '@/packaging/rules.ts';
 import type {
   CardSizeMm,

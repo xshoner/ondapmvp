@@ -1,7 +1,5 @@
 import { findDesignCode, normalizeDesignCode } from '../packaging/rules.ts';
 import {
-  hasPackagingOption,
-  isItemCanceledOrRefunded,
   isOrderCanceled,
   isOrderPaid,
   type Cafe24AdminOrder,

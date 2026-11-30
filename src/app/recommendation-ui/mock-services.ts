@@ -1,15 +1,12 @@
 import {
-  FACTOR_IDS,
   type ActionResult,
   type AdminWorkspace,
   type AssessmentSuggestion,
   type ErrorCode,
   type FactorAssessment,
-  type FactorId,
   type PolicyDocument,
   type ProductAssessment,
   type ProductSnapshot,
-  type RecommendationItem,
   type RecommendationPolicy,
   type RecommendationRequest,
   type RecommendationResponse,
@@ -18,8 +15,6 @@ import {
   type SaveAssessmentCommand,
 } from '../../recommendation/contracts.ts';
 import { evaluateRecommendation } from '../../recommendation/evaluate.ts';
-import { createDraftPolicy } from '../../recommendation/policy.ts';
-import { createDraftRubric } from '../../recommendation/rubric.ts';
 import { assertReviewable } from '../../recommendation/store.ts';
 import { parseProductAssessment, parseRecommendationPolicy } from '../../recommendation/validation.ts';
 import { coreUiFixtures } from './fixtures.ts';

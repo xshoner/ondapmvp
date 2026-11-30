@@ -6,20 +6,18 @@ import { recommendationLogRow } from '../recommendation/logging.ts';
 
 import * as local from './catalog.ts';
 import { fail, readPages, type DbPage } from './db.ts';
-import { attributesFromRow, attributesToRow, productFromRow, productToRow, type AttributesRow, type ProductRow } from './rows.ts';
+import { productFromRow, productToRow, type ProductRow } from './rows.ts';
 import { dataSource } from '../lib/supabase/env.ts';
 import { createClient } from '../lib/supabase/server.ts';
 import { createServiceClient } from '../lib/supabase/service.ts';
 import { v2Attributes } from '../engine/eligibility.ts';
-import type { Cafe24Product, Catalog, EngineConfig, ProductAttributes } from '../engine/types.ts';
+import type { Cafe24Product, Catalog, EngineConfig } from '../engine/types.ts';
 import type { FeedbackLog, FeedbackReason } from '../lib/feedback.ts';
 import { cache } from 'react';
 import { reportOperation } from '../lib/operations.ts';
 import { validateProductSnapshot } from '../cafe24/sync-rules.ts';
 import { recordOperation } from './operations-repository.ts';
 
-export type Expectations = local.Expectations;
-export type AttributeChange = local.AttributeChange;
 
 // React 캐시는 요청 안에서만 공유한다. 관리자 쿠키/가격을 다른 요청에 보관하지 않는다.
 export const getCatalog = cache(async function getCatalog(): Promise<Catalog> {
@@ -75,77 +73,6 @@ export async function getSyncInfo(): Promise<{ mallId: string; syncedAt: string 
   return { mallId: process.env.CAFE24_MALL_ID ?? '', syncedAt: data?.[0]?.synced_at ?? null };
 }
 
-export async function getExpectations(): Promise<Expectations> {
-  if (dataSource() === 'local') return local.loadExpectations();
-  const db = await createClient();
-  const { data, error } = await db.from('scenario_expectations').select('scenario_key, product_no');
-  if (error) fail('기대 정답 읽기', error);
-  return Object.fromEntries((data ?? []).map((r) => [r.scenario_key as string, r.product_no as number]));
-}
-
-async function currentUserId(db: Awaited<ReturnType<typeof createClient>>): Promise<string | null> {
-  const { data } = await db.auth.getClaims();
-  return (data?.claims?.sub as string | undefined) ?? null;
-}
-
-// 한 상품 또는 여러 상품(엑셀 올리기)의 지표를 한 번에 저장한다
-export async function saveAttributes(...list: ProductAttributes[]): Promise<void> {
-  if (list.length === 0) return;
-  if (dataSource() === 'local') return local.saveProductAttributes(...list);
-  const db = await createClient();
-  const meta = { updated_at: new Date().toISOString(), updated_by: await currentUserId(db) };
-  const { error, count } = await db.from('product_attributes').upsert(list.map((a) => ({ ...attributesToRow(a), ...meta })), { count: 'exact' });
-  if (error) fail('지표 저장', error);
-  if (count === 0) fail('지표 저장', { message: '권한이 없어 저장되지 않았습니다.' });
-}
-
-// 한 상품의 지표 변경 이력 (최근 것부터)
-export async function getAttributeHistory(productNo: number, limit = 30): Promise<AttributeChange[]> {
-  if (dataSource() === 'local') {
-    return local.loadAttributeHistory().filter((h) => h.productNo === productNo).reverse().slice(0, limit);
-  }
-  const db = await createClient();
-  const { data, error } = await db
-    .from('product_attributes_history')
-    .select('id, product_no, changed_at, changed_by_email, op, before, after')
-    .eq('product_no', productNo)
-    .order('changed_at', { ascending: false })
-    .limit(limit);
-  if (error) fail('지표 이력 읽기', error);
-  return (data ?? []).map((r) => ({
-    id: String(r.id),
-    productNo: r.product_no as number,
-    changedAt: r.changed_at as string,
-    changedBy: (r.changed_by_email as string | null) ?? null,
-    op: r.op as AttributeChange['op'],
-    before: r.before ? attributesFromRow(r.before as AttributesRow) : null,
-    after: r.after ? attributesFromRow(r.after as AttributesRow) : null,
-  }));
-}
-
-export async function saveConfig(config: EngineConfig): Promise<void> {
-  if (dataSource() === 'local') return local.saveEngineConfig(config);
-  const db = await createClient();
-  const { error, count } = await db
-    .from('engine_config')
-    .upsert({ id: 'active', config, updated_at: new Date().toISOString(), updated_by: await currentUserId(db) }, { count: 'exact' });
-  if (error) fail('설정 저장', error);
-  if (count === 0) fail('설정 저장', { message: '권한이 없어 저장되지 않았습니다.' });
-}
-
-// 카페24 동기화 결과로 상품 표를 맞춘다 (카페24에서 사라진 상품은 지운다. 지표는 남겨 둔다)
-export async function saveProducts(mallId: string, products: Cafe24Product[], expectedSyncedAt: string | null): Promise<void> {
-  validateProductSnapshot(products);
-  if (dataSource() === 'local') {
-    validateProductSnapshot(products, local.loadCatalog().products);
-    if (local.loadSyncInfo().syncedAt !== expectedSyncedAt) throw new Error('다른 작업에서 상품이 갱신됐습니다. 다시 가져와 주세요.');
-    return local.saveCafe24Products(mallId, products);
-  }
-  const db = await createClient();
-  const { error } = await db.rpc('sync_product_snapshot', { p_products: products.map(productToRow), p_expected_synced_at: expectedSyncedAt });
-  if (error) fail('상품 일괄 갱신 (DB 변경 적용 여부도 확인해 주세요)', error);
-}
-
 // 관리자가 검토 후 20% 초과 삭제를 명시적으로 승인하여 반영하는 수동 동기화 (service_role 전용)
 export async function saveProductsWithAdminOverride(
   mallId: string,
@@ -173,16 +100,6 @@ export async function saveProductsWithAdminOverride(
   return { count: (data as number) ?? products.length };
 }
 
-export async function saveExpectation(key: string, productNo: number | null): Promise<void> {
-  if (dataSource() === 'local') return local.saveExpectation(key, productNo);
-  const db = await createClient();
-  const q = productNo === null
-    ? db.from('scenario_expectations').delete().eq('scenario_key', key)
-    : db.from('scenario_expectations').upsert({ scenario_key: key, product_no: productNo, updated_at: new Date().toISOString(), updated_by: await currentUserId(db) });
-  const { error } = await q;
-  if (error) fail('기대 정답 저장', error);
-}
-
 // 고객 추천 기록. 실패해도 화면은 계속 보여준다
 export async function logRecommendation(result: RecommendationResponse, client?: Awaited<ReturnType<typeof createClient>>): Promise<void> {
   if (dataSource() === 'local') return;
@@ -197,8 +114,6 @@ export async function logRecommendation(result: RecommendationResponse, client?:
   }
 }
 
-type RecLogRow = { createdAt: string; event: string; relation: string; resultProductNos: number[]; budgetMax: number | null };
-
 // 기간 조건을 건 기록 읽기 (실적 화면). 최대 20,000건
 async function readPeriod(table: string, columns: string, range: { gte: string | null; lt: string | null }) {
   const db = await createClient();
@@ -208,17 +123,6 @@ async function readPeriod(table: string, columns: string, range: { gte: string |
     if (range.lt) q = q.lt('created_at', range.lt);
     return q as DbPage<Record<string, unknown>>;
   }, 20000, true);
-}
-
-// 실적 대시보드용 추천 기록 (관리자만 읽기 가능)
-export async function getRecommendationLogs(range: { gte: string | null; lt: string | null }): Promise<RecLogRow[]> {
-  if (dataSource() === 'local') return []; // 로컬 모드는 추천 기록을 남기지 않는다
-  const { rows, error } = await readPeriod('recommendation_logs', 'created_at, event, relation, result_product_nos, budget_max', range);
-  if (error) fail('추천 기록 읽기', error);
-  return rows.map((r) => ({
-    createdAt: r.created_at as string, event: r.event as string, relation: r.relation as string,
-    resultProductNos: (r.result_product_nos as number[]) ?? [], budgetMax: (r.budget_max as number | null) ?? null,
-  }));
 }
 
 // 추천에 대한 고객 목소리 (결과 화면 끝). 저장이 안 돼도 고객 화면은 그대로 둔다
@@ -265,8 +169,8 @@ export async function getMonthlyRecommendationCount(): Promise<number | null> {
 // --------------------------------------------------------------------------
 import type { IntakeFactors } from '../engine/formality-intake.ts';
 import { evidenceFromIntake } from '../engine/formality-intake.ts';
-import type { FormalityPolicy, ProductEvidence } from '../engine/eligibility.ts';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import type { ProductEvidence } from '../engine/eligibility.ts';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dataDir } from '../lib/paths.ts';
 
@@ -301,12 +205,6 @@ function readLocalPilot(catalogProducts: Cafe24Product[]): FormalityData {
   }
 }
 
-function writeLocalPilot(value: FormalityData) {
-  const temp = `${PILOT_FILE}.${crypto.randomUUID()}.tmp`;
-  writeFileSync(temp, JSON.stringify(value, null, 2) + '\n');
-  renameSync(temp, PILOT_FILE);
-}
-
 // 상품 평가 데이터 로드 (로컬은 JSON, 운영은 Supabase products + product_evidence)
 export async function getFormalityData(): Promise<FormalityData> {
   const catalog = await getCatalog();
@@ -334,43 +232,4 @@ export async function getFormalityData(): Promise<FormalityData> {
     };
   }
   return { products: catalog.products, items };
-}
-
-export async function saveLocalFormalityProducts(products: Cafe24Product[]): Promise<void> {
-  if (dataSource() !== 'local') throw new Error('로컬 상품 시험에서만 사용할 수 있습니다.');
-  const pilot = readLocalPilot((await getCatalog()).products);
-  validateProductSnapshot(products, pilot.products);
-  writeLocalPilot({ ...pilot, products });
-}
-
-// 상품 근거(희소 속성·설명·검수 상태) 단건 저장
-export async function saveFormalityEvidenceItem(item: FormalityEvidenceItem): Promise<{ reviewedAt: string | null; reviewedBy: string | null }> {
-  if (dataSource() === 'local') {
-    const catalog = await getCatalog();
-    const pilot = readLocalPilot(catalog.products);
-    pilot.items[String(item.productNo)] = item;
-    writeLocalPilot(pilot);
-    return { reviewedAt: item.reviewedAt ?? null, reviewedBy: item.reviewedBy ?? null };
-  }
-  const db = await createClient();
-  const email = (await db.auth.getClaims()).data?.claims?.email as string | undefined;
-  const row = {
-    product_no: item.productNo,
-    description: item.description,
-    factors: item.factors,
-    reviewed: item.reviewed,
-    rarity_score: item.rarity,
-    reviewed_by: item.reviewed ? (email ?? 'admin') : (item.reviewedBy ?? null),
-    reviewed_at: item.reviewed ? (item.reviewedAt || new Date().toISOString()) : (item.reviewedAt ?? null),
-    updated_at: new Date().toISOString(),
-  };
-  const { error } = await db.from('product_evidence').upsert(row);
-  if (error) fail('상품 근거 저장', error);
-  return { reviewedAt: row.reviewed_at, reviewedBy: row.reviewed_by };
-}
-
-// v2 검증실(lab)에서 사용할 검수 근거 목록 변환
-export async function getFormalityEvidenceList(): Promise<ProductEvidence[]> {
-  const data = await getFormalityData();
-  return Object.entries(data.items).map(([no, item]) => evidenceFromIntake(Number(no), item.factors, item.reviewed));
 }

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { isTyping, saveBlob } from '@/lib/device.ts';
 import { kstLabel } from '@/lib/kst.ts';
-import { MAX_SHEETS, sheetLayout, sheetsNeeded, type Paper } from '@/packaging/sheet.ts';
+import { sheetLayout, sheetsNeeded, type Paper } from '@/packaging/sheet.ts';
 import { STATUS_LABEL, filterQuery, type DesignFilter } from '@/packaging/design-filter.ts';
 import type { Design, DesignStatus, TextLayer } from '@/packaging/types.ts';
 import { calculateScheduleStatus, type ScheduleInfo } from '@/packaging/schedule.ts';

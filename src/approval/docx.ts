@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import {
   Document,
   Paragraph,
@@ -16,7 +15,7 @@ import {
   HeightRule,
 } from 'docx';
 import type { ApprovalDocumentModel } from './types.ts';
-import { getCachedImagePath, readProductImageBytes } from '../data/approval-repository.ts';
+import { readProductImageBytes } from '../data/approval-repository.ts';
 import { won } from '../lib/result-query.ts';
 
 const INK_DARK = '111827';
@@ -58,8 +57,6 @@ export async function generateApprovalDocx(model: ApprovalDocumentModel): Promis
     shortageReason,
     createdDateText,
     catalogDateText,
-    documentId,
-    revision,
     draftNotice,
   } = model;
 

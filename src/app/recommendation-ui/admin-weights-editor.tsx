@@ -2,28 +2,19 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type {
-  EventId,
-  FactorId,
   PolicyDocument,
-  PurposeId,
   RecommendationPolicy,
   RecommendationServices,
-  RelationId,
-  SenderId,
 } from '../../recommendation/contracts.ts';
 import {
   EVENT_IDS,
   FACTOR_IDS,
-  PURPOSE_IDS,
   RELATION_IDS,
-  SENDER_IDS,
 } from '../../recommendation/contracts.ts';
 import {
   EVENT_NAMES,
   FACTOR_NAMES,
-  PURPOSE_NAMES,
   RELATION_NAMES,
-  SENDER_NAMES,
 } from './types.ts';
 
 export interface AdminWeightsEditorProps {

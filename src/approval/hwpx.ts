@@ -1,9 +1,8 @@
-import fs from 'node:fs/promises';
 import sharp from 'sharp';
 import { BlankFileMaker, HWPXWriter } from 'ownhwpx';
 import * as fflate from 'fflate';
 import type { ApprovalDocumentModel } from './types.ts';
-import { getCachedImagePath, readProductImageBytes } from '../data/approval-repository.ts';
+import { readProductImageBytes } from '../data/approval-repository.ts';
 import { won } from '../lib/result-query.ts';
 import { createStyleRegistry } from './hwpxStyles.ts';
 
@@ -119,8 +118,6 @@ export async function generateApprovalHwpx(model: ApprovalDocumentModel): Promis
     shortageReason,
     createdDateText,
     catalogDateText,
-    documentId,
-    revision,
     draftNotice,
   } = model;
 

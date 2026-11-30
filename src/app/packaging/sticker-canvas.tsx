@@ -33,7 +33,6 @@ type Props = {
 type DragProps = { onDragMove(e: Konva.KonvaEventObject<DragEvent>): void; onDragEnd(): void };
 
 const U = CANVAS_UNITS;
-const C = U / 2;
 
 const fontWeight = (font: string) => (font === 'pen' ? 'normal' : 'bold');
 

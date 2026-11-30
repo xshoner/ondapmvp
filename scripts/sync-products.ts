@@ -1,7 +1,7 @@
 // 카페24 쇼핑몰 상품을 data/cafe24-products.json으로 가져온다.
 // 사용법: npm run sync
 
-import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'node:fs';
+import {  mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadEnv } from '../src/lib/env.ts';
 import { dataDir } from '../src/lib/paths.ts';

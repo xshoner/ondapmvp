@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, type PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { ApprovalDocumentModel, CandidateCalculatedRow } from './types.ts';
-import { getCachedImagePath, readProductImageBytes } from '../data/approval-repository.ts';
+import { readProductImageBytes } from '../data/approval-repository.ts';
 import { won } from '../lib/result-query.ts';
 
 const INK_DARK = rgb(0.08, 0.1, 0.15); // #141A26 (Black)

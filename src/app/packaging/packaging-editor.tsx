@@ -48,7 +48,7 @@ import {
   syncMainTextToLayers,
   type StickerTemplate,
 } from '@/packaging/templates.ts';
-import { commitDesignUploadAction, prepareDesignUploadAction, saveDesignAction } from './actions.ts';
+import { commitDesignUploadAction, prepareDesignUploadAction } from './actions.ts';
 import { uploadPrintBlob } from './upload-client.ts';
 import {
   autosave,

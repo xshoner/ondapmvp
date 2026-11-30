@@ -1,6 +1,5 @@
 import { createServiceClient } from '../lib/supabase/service.ts';
 import { dataSource } from '../lib/supabase/env.ts';
-import { lookupDesign } from '../data/packaging-repository.ts';
 import { recordOperation } from '../data/operations-repository.ts';
 import { extractAllDesignCodes } from './readonly-orders.ts';
 import {
@@ -262,18 +261,6 @@ export async function markAmbiguousPartialCancel(
   if (newlyMarked) {
     await recordOperation('design_save', 'error', Date.now(), 'partial_cancel_ambiguous');
   }
-}
-
-async function handleCanceledOrderOrItem(
-  order: Cafe24AdminOrder,
-  startedAt: number,
-  candidateCode?: string | null,
-  isPartial = false,
-): Promise<IntakeDecision> {
-  if (isPartial && candidateCode) {
-    return handleCanceledItem(order, startedAt, candidateCode);
-  }
-  return handleCanceledOrder(order, startedAt);
 }
 
 export async function verifyAndAcceptOrder(

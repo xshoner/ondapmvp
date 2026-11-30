@@ -31,8 +31,6 @@ export function ApprovalPreview({ model }: { model: ApprovalDocumentModel }) {
     shortageReason,
     createdDateText,
     catalogDateText,
-    documentId,
-    revision,
     draftNotice,
   } = model;
 

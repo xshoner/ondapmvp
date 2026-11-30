@@ -5,11 +5,9 @@ import { requireAdmin } from '@/lib/admin-guard.ts';
 import {
   createBanner,
   deleteBanner,
-  listBanners,
   setActiveBanner,
   updateBanner,
   uploadBannerFile,
-  type BannerSeasonType,
   type MainBanner,
   type MainBannerInput,
 } from '@/data/banner-repository.ts';
@@ -44,17 +42,6 @@ function isSafeUrl(url: string): boolean {
     return p.protocol === 'http:' || p.protocol === 'https:';
   } catch {
     return false;
-  }
-}
-
-export async function listBannersAction(): Promise<Result<MainBanner[]>> {
-  const no = await denied();
-  if (no) return no;
-  try {
-    const list = await listBanners();
-    return { ok: true, data: list };
-  } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) };
   }
 }
 

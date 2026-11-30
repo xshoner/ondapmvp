@@ -1,10 +1,7 @@
 // 관리자 실적 일별 CSV: /admin/stats/export?from=YYYY-MM-DD&to=YYYY-MM-DD (엑셀용 BOM)
 import { getStats, validStatsPeriod } from '@/stats/repository.ts';
 import { getAdminStatus } from '@/lib/admin-guard.ts';
-import { kstRange } from '@/packaging/design-filter.ts';
-import { summarize, summaryCsv } from '@/stats/summary.ts';
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+import { summaryCsv } from '@/stats/summary.ts';
 
 export async function GET(request: Request) {
   const status = await getAdminStatus();

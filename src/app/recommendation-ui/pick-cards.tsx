@@ -305,9 +305,6 @@ export function CoreOtherPick({
   preview = false,
 }: PickCardProps) {
   const subtotal = item.itemSubtotal;
-  const shipping = shippingFee(subtotal);
-  const total = subtotal + shipping;
-
   return (
     <article
       className="card pick-card"
