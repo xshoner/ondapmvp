@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createLocalCoreStore } from '../src/recommendation/local-store.ts';
-import { createRecommendationServices, groundSuggestion } from '../src/recommendation/services.ts';
+import { createRecommendationServices, groundSuggestion, numberedSource } from '../src/recommendation/services.ts';
 import { policyFromConfig, type CoreStore } from '../src/recommendation/store.ts';
 import { createDraftPolicy } from '../src/recommendation/policy.ts';
 import { parseProductAssessment } from '../src/recommendation/validation.ts';
@@ -193,4 +193,19 @@ test('AI 근거가 원자료와 줄바꿈·공백만 다르면 같은 문장으�
   ] });
   assert.equal(r.factors.history.basis, '1970년대부터 3대째 상주에서 곶감을 만들어 온 농가입니다.');
   assert.equal(r.factors.distribution.basis, '연간 2,000상자 한정 생산');
+});
+
+test('AI는 문장 번호만 고르고, 근거는 원자료 문장 그대로 채운다 (없는 번호는 버린다)', () => {
+  const source = '1970년대부터 3대째 곶감을 만듭니다. 상주 외남면 둥시만 씁니다.\n· 연간 2,000상자 한정';
+  assert.equal(numberedSource(source), '[1] 1970년대부터 3대째 곶감을 만듭니다.\n[2] 상주 외남면 둥시만 씁니다.\n[3] · 연간 2,000상자 한정');
+  const r = groundSuggestion(1, source, { factors: [
+    { key: 'history', score: 6, lines: [1] },
+    { key: 'locality', score: 7, lines: [2, 2] },
+    { key: 'distribution', score: 5, lines: [3, 99] },
+    { key: 'story', score: 8, lines: [42] },
+  ] });
+  assert.equal(r.factors.history.basis, '1970년대부터 3대째 곶감을 만듭니다.');
+  assert.equal(r.factors.locality.basis, '상주 외남면 둥시만 씁니다.');
+  assert.equal(r.factors.distribution.basis, '· 연간 2,000상자 한정');
+  assert.equal(r.factors.story.score, null);
 });

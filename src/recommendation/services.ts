@@ -58,10 +58,18 @@ export function createRecommendationServices(deps: ServiceDependencies): Recomme
 // 줄바꿈·연속 공백 차이는 같은 문장으로 본다 (카페24 상세 설명은 줄바꿈이 많고, AI는 이를 공백 하나로 옮기곤 한다)
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-// AI 응답은 원자료에 실제로 있는 연속 근거와 유효한 점수만 채택한다.
+// 원자료를 줄·문장 단위로 나눈다. AI에게 번호를 붙여 보내고 AI는 번호만 고른다.
+// (AI는 문장을 그대로 베끼라고 해도 조금씩 고쳐 써서, 글자 대조 방식은 근거가 전부 버려졌다)
+export function sourceSentences(description: string): string[] {
+  return description.split(/\n+|(?<=[.!?。])\s+/).map(squash).filter(Boolean).slice(0, 300);
+}
+export const numberedSource = (description: string) => sourceSentences(description).map((s, i) => `[${i + 1}] ${s}`).join('\n');
+
+// AI 응답은 원자료에 실제로 있는 근거(문장 번호 또는 원문과 같은 문장)와 유효한 점수만 채택한다.
 export function groundSuggestion(productNo: number, description: string, raw: unknown): AssessmentSuggestion {
   const base = parseProductAssessment({ productNo, reviewed: false, factors: {} });
   const source2 = squash(description);
+  const sentences = sourceSentences(description);
   const source = raw && typeof raw === 'object' ? (raw as { factors?: unknown }).factors : undefined;
   let count = 0;
   if (Array.isArray(source)) {
@@ -69,9 +77,11 @@ export function groundSuggestion(productNo: number, description: string, raw: un
     for (const item of source) {
       if (!item || !FACTOR_IDS.includes(item.key) || seen.has(item.key)) continue;
       seen.add(item.key);
-      if (!Number.isInteger(item.score) || item.score < 0 || item.score > 10 || typeof item.basis !== 'string' || item.basis.length > 2000) continue;
-      const basis = squash(item.basis);
-      if (!basis || !source2.includes(basis)) continue;
+      if (!Number.isInteger(item.score) || item.score < 0 || item.score > 10) continue;
+      const lines: number[] = Array.isArray(item.lines) ? [...new Set<number>(item.lines.filter((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= sentences.length))].sort((a, b) => a - b) : [];
+      let basis = lines.map((n) => sentences[n - 1]).join(' ');
+      if (!basis && typeof item.basis === 'string' && item.basis.length <= 2000 && source2.includes(squash(item.basis))) basis = squash(item.basis);
+      if (!basis || basis.length > 2000) continue;
       base.factors[item.key as typeof FACTOR_IDS[number]] = { score: item.score, basis, method: 'numeric', rubricVersion: createDraftRubric().version }; count++;
     }
   }
