@@ -192,11 +192,9 @@ export function PackagingEditor(props: Props) {
   const { product, styles, categoryNames, fontFamilies, events, from, backHref = '/', backLabel = '‹ 뒤로' } = props;
 
   // 1. 단일 핵심 상태 머신
-  // 포장지는 추천안으로 미리 골라 두고 2단계(인쇄물)부터 시작한다. 고를 포장지가 없을 때만 1단계에서 안내한다.
-  const startStep: 1 | 2 =
-    styles.some((s) => !s.targeting?.productNos?.length || s.targeting.productNos.includes(product.productNo)) ? 2 : 1;
-  const [currentStep, setStep] = useState<1 | 2 | 3>(startStep);
-  const [maxStep, setMaxStep] = useState<1 | 2 | 3>(startStep);
+  // 항상 1단계(포장지 선택)부터 시작한다. 추천 포장지는 미리 골라 두므로 바로 '다음'을 눌러도 된다.
+  const [currentStep, setStep] = useState<1 | 2 | 3>(1);
+  const [maxStep, setMaxStep] = useState<1 | 2 | 3>(1);
   const setCurrentStep = (step: 1 | 2 | 3) => {
     setStep(step);
     setMaxStep((m) => (step > m ? step : m));
