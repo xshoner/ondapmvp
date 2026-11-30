@@ -28,6 +28,8 @@ interface Props {
   onTextRects: (rects: Record<string, TextRect>) => void;
   warnBoxes: Box[];
   onOpenRealSize: (target?: 'sticker' | 'card') => void;
+  /** 1단계(포장지)에서 인쇄물을 누르면 편집 화면 대신 2단계로 보낸다 */
+  onGoEdit?: (target: 'sticker' | 'card') => void;
 
   withCard?: boolean;
   cardSizeMm?: CardSizeMm;
@@ -59,6 +61,7 @@ export function PreviewPane(props: Props) {
     onTextRects,
     warnBoxes,
     onOpenRealSize,
+    onGoEdit,
     withCard = false,
     cardSizeMm = '74x50',
     cardBackground = '#ffffff',
@@ -83,6 +86,12 @@ export function PreviewPane(props: Props) {
   const mockupSeq = useRef(0);
   const paneRef = useRef<HTMLElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  // 문구 편집(캔버스)은 2단계 일이다. 1단계에서 누르면 2단계로 넘긴다.
+  const openCanvas = (target: 'sticker' | 'card') => {
+    if (currentStep === 1 && onGoEdit) return onGoEdit(target);
+    setActiveCanvas(target);
+    setViewMode('canvas');
+  };
   const [displaySize, setDisplaySize] = useState(380);
 
   // 단계 변경 시 기본 뷰 모드 동기화
@@ -273,8 +282,7 @@ export function PreviewPane(props: Props) {
               type="button"
               className={`pkg-mode-tab ${viewMode === 'canvas' && activeCanvas === 'sticker' ? 'active' : ''}`}
               onClick={() => {
-                setActiveCanvas('sticker');
-                setViewMode('canvas');
+                openCanvas('sticker');
               }}
             >
               스티커 상세
@@ -285,8 +293,7 @@ export function PreviewPane(props: Props) {
               type="button"
               className={`pkg-mode-tab ${viewMode === 'canvas' && activeCanvas === 'card' ? 'active' : ''}`}
               onClick={() => {
-                setActiveCanvas('card');
-                setViewMode('canvas');
+                openCanvas('card');
               }}
             >
               카드 상세
@@ -328,8 +335,7 @@ export function PreviewPane(props: Props) {
                       cursor: 'pointer',
                     }}
                     onClick={() => {
-                      setActiveCanvas('sticker');
-                      setViewMode('canvas');
+                      openCanvas('sticker');
                       const mainLayer =
                         layers.find((l) => l.id === 'role-main') ?? layers.find((l) => l.type === 'text');
                       if (mainLayer) onSelectId(mainLayer.id);
@@ -389,8 +395,7 @@ export function PreviewPane(props: Props) {
                     type="button"
                     className="link-btn small"
                     onClick={() => {
-                      setActiveCanvas('card');
-                      setViewMode('canvas');
+                      openCanvas('card');
                       const mainLayer =
                         cardLayers.find((l) => l.id === 'role-main') ?? cardLayers.find((l) => l.type === 'text');
                       if (mainLayer && onSelectCardId) onSelectCardId(mainLayer.id);
@@ -407,8 +412,7 @@ export function PreviewPane(props: Props) {
                     background: cardBackground,
                   }}
                   onClick={() => {
-                    setActiveCanvas('card');
-                    setViewMode('canvas');
+                    openCanvas('card');
                     const mainLayer =
                       cardLayers.find((l) => l.id === 'role-main') ?? cardLayers.find((l) => l.type === 'text');
                     if (mainLayer && onSelectCardId) onSelectCardId(mainLayer.id);

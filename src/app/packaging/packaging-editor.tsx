@@ -1556,6 +1556,7 @@ export function PackagingEditor(props: Props) {
             onCardTextRects={setCardTextRects}
             cardWarnBoxes={[...cardOverflowBoxes, ...cardOverlapBoxes]}
             onOpenRealSize={(target) => setRealSizeModal({ open: true, target: target ?? subStep })}
+            onGoEdit={(target) => handleGoStep(2, target)}
           />
         </div>
       </main>
