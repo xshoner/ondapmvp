@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef, useState, useTransition } from 'react';
+import { Hahmlet } from 'next/font/google';
 import { useRouter } from 'next/navigation';
-import type { MainBanner, MainBannerInput } from '@/data/banner-repository.ts';
+import type { BannerSeasonType, MainBanner } from '@/data/banner-repository.ts';
 import {
   createBannerAction,
   deleteBannerAction,
@@ -14,6 +15,9 @@ import {
 interface Props {
   banners: MainBanner[];
 }
+
+// 카페24 배너 헤드라인 글꼴. 사이트 제목 글꼴(Noto Sans)과 별개라 이 화면에서만 불러온다.
+const hahmlet = Hahmlet({ subsets: ['latin'], weight: '600', preload: false });
 
 const SEASON_LABELS: Record<string, string> = {
   default: '기본형 (텍스트/놋쇠 테두리)',
@@ -92,7 +96,7 @@ function BannerCardPreview({
         </div>
         <div
           style={{
-            fontFamily: "var(--font-serif), 'Hahmlet', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif",
+            fontFamily: `${hahmlet.style.fontFamily}, 'Hahmlet', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif`,
             fontSize: isMobile ? 16 : 18,
             fontWeight: 600,
             lineHeight: 1.35,
@@ -140,506 +144,282 @@ function BannerCardPreview({
   );
 }
 
+type Device = 'pc' | 'mobile';
+type Copy = { title: string; badgeText: string; headline: string; subText: string; buttonText: string; linkUrl: string };
+type Flash = (text: string, error?: boolean) => void;
+
+const copyOf = (b: MainBanner): Copy => ({ title: b.title, badgeText: b.badgeText, headline: b.headline, subText: b.subText, buttonText: b.buttonText, linkUrl: b.linkUrl });
+const input = { width: '100%', padding: '8px 11px', border: '1px solid #ccd6d1', borderRadius: 6, fontSize: 14, background: '#fff' } as const;
+const label = { display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4, color: '#2b3f36' } as const;
+const card = { background: '#ffffff', border: '1px solid #e1e7e4', borderRadius: 12, padding: 20, display: 'grid', gap: 14 } as const;
+const btn = (kind: 'primary' | 'ghost' | 'danger' = 'ghost') => ({
+  padding: '7px 14px', borderRadius: 6, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+  background: kind === 'primary' ? '#1f4436' : '#fff',
+  color: kind === 'primary' ? '#fff' : kind === 'danger' ? '#dc2626' : '#1f4436',
+  border: kind === 'primary' ? 'none' : `1px solid ${kind === 'danger' ? '#fca5a5' : '#c9d4cf'}`,
+}) as const;
+
+function checkImage(file: File | undefined): string | null {
+  if (!file) return null;
+  if (file.size > 3 * 1024 * 1024) return '파일 크기는 3MB 이하여야 합니다.';
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'JPG, PNG, WEBP 파일만 올릴 수 있습니다.';
+  return null;
+}
+async function uploadImage(file: File): Promise<{ url?: string; error?: string }> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await uploadBannerImageAction(form);
+  return res.ok && res.data ? { url: res.data } : { error: res.ok ? '이미지 업로드에 실패했습니다.' : res.message };
+}
+
+// 배너 문구 입력칸 (편집·신규 등록 공용)
+function CopyFields({ value, onChange }: { value: Copy; onChange: (next: Copy) => void }) {
+  const field = (key: keyof Copy, name: string, max: number, placeholder?: string) => (
+    <div>
+      <label style={label}>{name} <span style={{ fontWeight: 400, color: '#8a9690' }}>({value[key].length}/{max})</span></label>
+      <input type="text" maxLength={max} value={value[key]} placeholder={placeholder} onChange={(e) => onChange({ ...value, [key]: e.target.value })} style={input} />
+    </div>
+  );
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      {field('headline', '메인 헤드라인', 100)}
+      {field('subText', '설명 문구', 200)}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        {field('badgeText', '상단 작은 배지', 50)}
+        {field('buttonText', '버튼 문구', 50)}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        {field('linkUrl', '클릭 시 이동할 주소', 500, 'https://dapcue.vercel.app/')}
+        {field('title', '배너 이름 (관리용)', 60)}
+      </div>
+    </div>
+  );
+}
+
+// 등록된 배너의 문구·이미지를 그 자리에서 고친다. 미리보기는 입력과 동시에 바뀐다.
+function BannerEditor({ banner, device, flash, onClose }: { banner: MainBanner; device: Device; flash: Flash; onClose?: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [copy, setCopy] = useState<Copy>(() => copyOf(banner));
+  const [image, setImage] = useState<{ file?: File; url: string }>({ url: banner.imageUrl });
+  const fileRef = useRef<HTMLInputElement>(null);
+  const dirty = JSON.stringify(copy) !== JSON.stringify(copyOf(banner)) || image.url !== banner.imageUrl || !!image.file;
+
+  const reset = () => { setCopy(copyOf(banner)); setImage({ url: banner.imageUrl }); if (fileRef.current) fileRef.current.value = ''; };
+  const save = () => startTransition(async () => {
+    if (!copy.title.trim()) return flash('배너 이름을 입력해 주세요.', true);
+    let imageUrl = image.url;
+    if (image.file) {
+      const up = await uploadImage(image.file);
+      if (up.error) return flash(up.error, true);
+      imageUrl = up.url!;
+    }
+    const res = await updateBannerAction(banner.id, { ...copy, imageUrl });
+    if (!res.ok) return flash(res.message, true);
+    flash(banner.isActive ? '저장했습니다. 카페24 메인 배너에 바로 반영됩니다.' : '저장했습니다.');
+    setImage({ url: imageUrl });
+    router.refresh();
+    onClose?.();
+  });
+
+  return (
+    <div style={{ display: 'grid', gap: 14 }}>
+      <BannerCardPreview banner={{ ...copy, imageUrl: image.url || null }} device={device} />
+      <CopyFields value={copy} onChange={setCopy} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', fontSize: 13 }}>
+        <span style={{ ...label, marginBottom: 0 }}>배경 이미지</span>
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" style={{ fontSize: 12 }} onChange={(e) => {
+          const file = e.target.files?.[0];
+          const err = checkImage(file);
+          if (err) { flash(err, true); e.target.value = ''; return; }
+          if (file) setImage({ file, url: URL.createObjectURL(file) });
+        }} />
+        {image.url && <button type="button" style={btn()} onClick={() => { setImage({ url: '' }); if (fileRef.current) fileRef.current.value = ''; }}>이미지 빼기 (단색 배너)</button>}
+      </div>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <button type="button" disabled={pending || !dirty} onClick={save} style={{ ...btn('primary'), opacity: pending || !dirty ? 0.5 : 1 }}>{pending ? '저장 중…' : '저장'}</button>
+        <button type="button" disabled={pending || !dirty} onClick={reset} style={{ ...btn(), opacity: !dirty ? 0.5 : 1 }}>되돌리기</button>
+        {onClose && <button type="button" disabled={pending} onClick={onClose} style={btn()}>닫기</button>}
+        {dirty && <span style={{ fontSize: 12, color: '#b45309' }}>저장하지 않은 변경이 있습니다</span>}
+      </div>
+    </div>
+  );
+}
+
+const STARTER_COPY: Omit<Copy, 'title'> = {
+  badgeText: '답례큐 AI 추천 큐레이션',
+  headline: '자리에 맞는 답례, 답례큐가 추천드려요.',
+  subText: '행사와 받는 분, 예산만 알려주시면 답례큐 특허 AI 격식지수로 비교해 세 가지를 추천합니다.',
+  buttonText: '답례품 추천받기',
+  linkUrl: 'https://dapcue.vercel.app/',
+};
+
+// 새 배너 등록 폼. 지금 쇼핑몰 배너의 문구에서 시작해 필요한 부분만 고치면 된다.
+function NewBannerForm({ base, device, flash, onDone }: { base: MainBanner | undefined; device: Device; flash: Flash; onDone: () => void }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [copy, setCopy] = useState<Copy>(() => ({ ...(base ? copyOf(base) : STARTER_COPY), title: '' }));
+  const [seasonType, setSeasonType] = useState<BannerSeasonType>('custom');
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [activate, setActivate] = useState(false);
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    startTransition(async () => {
+      if (!copy.title.trim()) return flash('배너 이름을 입력해 주세요.', true);
+      let imageUrl = '';
+      if (file) {
+        const up = await uploadImage(file);
+        if (up.error) return flash(up.error, true);
+        imageUrl = up.url!;
+      }
+      const res = await createBannerAction({ ...copy, title: copy.title.trim(), imageUrl, altText: copy.title.trim(), seasonType, isActive: activate });
+      if (!res.ok) return flash(res.message, true);
+      flash(activate ? '새 배너를 등록하고 카페24 메인에 적용했습니다.' : '새 배너를 등록했습니다. 아래 목록에서 [메인에 적용]을 누르면 쇼핑몰에 반영됩니다.');
+      router.refresh();
+      onDone();
+    });
+  };
+
+  return (
+    <form onSubmit={submit} style={{ ...card, background: '#fbfcfb' }}>
+      <BannerCardPreview banner={{ ...copy, imageUrl: previewUrl }} device={device} />
+      <CopyFields value={copy} onChange={setCopy} />
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 }}>
+        <div>
+          <label style={label}>시즌 / 분류</label>
+          <select value={seasonType} onChange={(e) => setSeasonType(e.target.value as BannerSeasonType)} style={input}>
+            <option value="custom">직접 등록</option>
+            <option value="chuseok">추석 명절</option>
+            <option value="christmas">크리스마스 / 연말</option>
+            <option value="default">기본형</option>
+          </select>
+        </div>
+        <div>
+          <label style={label}>배경 이미지 (선택, JPG·PNG·WEBP 3MB 이하)</label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" style={{ fontSize: 12 }} onChange={(e) => {
+            const f = e.target.files?.[0];
+            const err = checkImage(f);
+            if (err) { flash(err, true); e.target.value = ''; return; }
+            setFile(f ?? null);
+            setPreviewUrl(f ? URL.createObjectURL(f) : null);
+          }} />
+        </div>
+      </div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13 }}>
+        <input type="checkbox" checked={activate} onChange={(e) => setActivate(e.target.checked)} />
+        등록하면서 바로 카페24 메인에 적용
+      </label>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="submit" disabled={pending} style={{ ...btn('primary'), opacity: pending ? 0.6 : 1 }}>{pending ? '등록 중…' : '새 배너 등록'}</button>
+        <button type="button" disabled={pending} onClick={onDone} style={btn()}>취소</button>
+      </div>
+    </form>
+  );
+}
+
 export function BannerManager({ banners }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
-  const [previewDevice, setPreviewDevice] = useState<'pc' | 'mobile'>('pc');
+  const [previewDevice, setPreviewDevice] = useState<Device>('pc');
+  const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const flash: Flash = (text, error) => setMessage({ text, error });
 
-  // 등록 폼 상태
-  const [title, setTitle] = useState('');
-  const [linkUrl, setLinkUrl] = useState('https://dapcue.vercel.app/');
-  const [altText, setAltText] = useState('');
-  const [seasonType, setSeasonType] = useState<'default' | 'chuseok' | 'christmas' | 'custom'>('custom');
-  const [badgeText, setBadgeText] = useState('답례큐 AI 추천 큐레이션');
-  const [headline, setHeadline] = useState('자리에 맞는 답례, 답례큐가 추천드려요.');
-  const [subText, setSubText] = useState('행사와 받는 분, 예산만 알려주시면 답례큐 특허 AI 격식지수로 비교해 세 가지를 추천합니다.');
-  const [buttonText, setButtonText] = useState('답례품 추천받기');
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const active = banners.find((b) => b.isActive);
+  const others = banners.filter((b) => !b.isActive);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // 활성화 처리
-  const handleActivate = (id: string) => {
-    startTransition(async () => {
-      setMessage(null);
-      const res = await setActiveBannerAction(id);
-      if (res.ok) {
-        setMessage({ text: '메인 배너가 적용되었습니다. 카페24 메인에 즉시 반영됩니다.' });
-        router.refresh();
-      } else {
-        setMessage({ text: res.message, error: true });
-      }
-    });
-  };
-
-  // 삭제 처리
+  const handleActivate = (id: string) => startTransition(async () => {
+    setMessage(null);
+    const res = await setActiveBannerAction(id);
+    if (res.ok) { flash('메인 배너를 바꿨습니다. 카페24 메인에 바로 반영됩니다.'); setEditingId(null); router.refresh(); }
+    else flash(res.message, true);
+  });
   const handleDelete = (id: string, title: string) => {
     if (!confirm(`'${title}' 배너를 삭제하시겠습니까?`)) return;
     startTransition(async () => {
       setMessage(null);
       const res = await deleteBannerAction(id);
-      if (res.ok) {
-        setMessage({ text: '배너가 삭제되었습니다.' });
-        router.refresh();
-      } else {
-        setMessage({ text: res.message, error: true });
-      }
-    });
-  };
-
-  // 파일 선택 시 미리보기
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) {
-      setPreviewUrl(null);
-      return;
-    }
-    if (file.size > 3 * 1024 * 1024) {
-      alert('파일 크기는 3MB 이하여야 합니다.');
-      e.target.value = '';
-      setPreviewUrl(null);
-      return;
-    }
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    if (!['jpg', 'jpeg', 'png', 'webp'].includes(ext || '')) {
-      alert('JPG, PNG, WEBP 파일만 업로드할 수 있습니다.');
-      e.target.value = '';
-      setPreviewUrl(null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
-  };
-
-  // 신규 배너 등록
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    startTransition(async () => {
-      setMessage(null);
-      try {
-        let imageUrl = '';
-        const file = fileInputRef.current?.files?.[0];
-        if (file) {
-          const form = new FormData();
-          form.append('file', file);
-          const uploadRes = await uploadBannerImageAction(form);
-          if (!uploadRes.ok || !uploadRes.data) {
-            setMessage({ text: uploadRes.ok ? '업로드 실패' : uploadRes.message, error: true });
-            return;
-          }
-          imageUrl = uploadRes.data;
-        }
-
-        const input: MainBannerInput = {
-          title: title.trim(),
-          imageUrl,
-          linkUrl: linkUrl.trim(),
-          altText: altText.trim() || title.trim(),
-          isActive: false, // 등록 후 목록에서 확인하고 '적용' 버튼으로 활성화
-          seasonType,
-          badgeText: badgeText.trim(),
-          headline: headline.trim(),
-          subText: subText.trim(),
-          buttonText: buttonText.trim(),
-        };
-
-        const res = await createBannerAction(input);
-        if (res.ok) {
-          setMessage({ text: '새 배너가 등록되었습니다. 아래 목록에서 [선택 및 적용]을 눌러 메인에 반영하세요.' });
-          setTitle('');
-          setAltText('');
-          setPreviewUrl(null);
-          if (fileInputRef.current) fileInputRef.current.value = '';
-          router.refresh();
-        } else {
-          setMessage({ text: res.message, error: true });
-        }
-      } catch (err) {
-        setMessage({ text: err instanceof Error ? err.message : '등록 중 오류가 발생했습니다.', error: true });
-      }
+      if (res.ok) { flash('배너를 삭제했습니다.'); router.refresh(); }
+      else flash(res.message, true);
     });
   };
 
   return (
-    <div style={{ display: 'grid', gap: 28, maxWidth: 1080 }}>
-      {/* 1. 규격 및 연동 안내 */}
-      <section style={{ background: '#f8faf9', border: '1px solid #d5ded9', borderRadius: 12, padding: '20px 24px' }}>
-        <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 10px', color: '#1f4436' }}>
-          📐 메인 배너 규격 및 카페24 연동 안내
-        </h2>
-        <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, lineHeight: 1.7, color: '#3f534a' }}>
-          <li><b>적용 위치</b>: 카페24 PC 및 모바일 쇼핑몰 메인의 <code>.ondap-cta</code> 배너 영역</li>
-          <li><b>권장 이미지 규격</b>: 가로 <b>2400px</b> × 세로 <b>380px</b> (약 6.3:1, 모바일에서는 일부가 잘릴 수 있습니다)</li>
-          <li><b>지원 파일 형식</b>: <b>JPG, PNG, WEBP</b> (최대 <b>3MB</b> 이하)</li>
-          <li><b>자동 반영</b>: 목록에서 원하는 배너의 <b>[선택 및 적용]</b>을 누르면 쇼핑몰에 즉시 단 1개의 메인 배너로 자동 반영됩니다.</li>
-          <li><b>장애 방어 (Fail-safe)</b>: 네트워크 장애나 서버 오류 시 카페24에 기본 내장된 정적 배너로 자동 전환되어 화면이 깨지지 않습니다.</li>
-        </ul>
-      </section>
+    <div style={{ display: 'grid', gap: 24, maxWidth: 1080 }}>
+      {/* 머리: 접힌 규격 안내 + 미리보기 기기 전환 */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        <details style={{ fontSize: 13, color: '#3f534a', maxWidth: 720 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#1f4436' }}>배너 규격·연동 안내</summary>
+          <ul style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
+            <li>적용 위치: 카페24 PC·모바일 메인의 <code>.ondap-cta</code> 배너 영역 (메인 배너는 항상 1개)</li>
+            <li>권장 이미지: 가로 2400px × 세로 380px (약 6.3:1, 모바일에서는 양옆이 잘릴 수 있음), JPG·PNG·WEBP 3MB 이하</li>
+            <li>이미지가 없으면 단정한 놋쇠 테두리의 단색 배너로 보입니다.</li>
+            <li>서버 장애 시 카페24에 내장된 기본 배너로 자동 전환되어 화면이 깨지지 않습니다.</li>
+          </ul>
+        </details>
+        <div style={{ display: 'flex', gap: 6, background: '#f3f4f6', padding: 4, borderRadius: 8 }}>
+          <button type="button" onClick={() => setPreviewDevice('pc')} style={{ padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer', background: previewDevice === 'pc' ? '#1f4436' : 'transparent', color: previewDevice === 'pc' ? '#fff' : '#4b5563' }}>PC 미리보기</button>
+          <button type="button" onClick={() => setPreviewDevice('mobile')} style={{ padding: '5px 12px', borderRadius: 6, fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer', background: previewDevice === 'mobile' ? '#1f4436' : 'transparent', color: previewDevice === 'mobile' ? '#fff' : '#4b5563' }}>모바일 미리보기</button>
+        </div>
+      </div>
 
-      {/* 상태 알림 메시지 */}
       {message && (
-        <div style={{
-          padding: '12px 18px',
-          borderRadius: 8,
-          background: message.error ? '#fef2f2' : '#f0fdf4',
-          color: message.error ? '#991b1b' : '#166534',
-          border: `1px solid ${message.error ? '#fca5a5' : '#86efac'}`,
-          fontSize: 14,
-        }}>
+        <div role="status" style={{ padding: '12px 18px', borderRadius: 8, background: message.error ? '#fef2f2' : '#f0fdf4', color: message.error ? '#991b1b' : '#166534', border: `1px solid ${message.error ? '#fca5a5' : '#86efac'}`, fontSize: 14 }}>
           {message.text}
         </div>
       )}
 
-      {/* 2. 새 메인 배너 등록 */}
-      <section style={{ background: '#ffffff', border: '1px solid #e1e7e4', borderRadius: 12, padding: 24 }}>
-        <h2 style={{ fontSize: 17, fontWeight: 700, margin: '0 0 16px', color: '#1f4436' }}>
-          ➕ 새 메인 배너 등록
-        </h2>
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: '#2b3f36' }}>
-                배너 이름 (관리용) <span style={{ color: '#dc2626' }}>*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="예: 2026 추석 한가위 특별 배너"
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #ccd6d1', borderRadius: 6, fontSize: 14 }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: '#2b3f36' }}>
-                시즌 / 분류
-              </label>
-              <select
-                value={seasonType}
-                onChange={(e) => setSeasonType(e.target.value as any)}
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #ccd6d1', borderRadius: 6, fontSize: 14 }}
-              >
-                <option value="custom">직접 등록 (커스텀)</option>
-                <option value="chuseok">추석 명절</option>
-                <option value="christmas">크리스마스 / 연말</option>
-                <option value="default">기본형</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: '#2b3f36' }}>
-                클릭 시 이동할 링크 URL <span style={{ color: '#dc2626' }}>*</span>
-              </label>
-              <input
-                type="url"
-                required
-                value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://dapcue.vercel.app/"
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #ccd6d1', borderRadius: 6, fontSize: 14 }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: '#2b3f36' }}>
-                대체 텍스트 (접근성 / alt) <span style={{ color: '#dc2626' }}>*</span>
-              </label>
-              <input
-                type="text"
-                required
-                value={altText}
-                onChange={(e) => setAltText(e.target.value)}
-                placeholder="시각장애인 스크린리더용 설명 (예: 답례큐 추석 답례품 추천 메인 배너)"
-                style={{ width: '100%', padding: '9px 12px', border: '1px solid #ccd6d1', borderRadius: 6, fontSize: 14 }}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6, color: '#2b3f36' }}>
-              배너 배경 이미지 (JPG / PNG / WEBP, 최대 3MB)
-            </label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleFileChange}
-              style={{ fontSize: 13 }}
-            />
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#667c73' }}>
-              * 이미지를 넣지 않으면 단정한 놋쇠 테두리와 배경색의 텍스트 배너로 표시됩니다.
-            </p>
-          </div>
-
-          {/* 이미지 미리보기 */}
-          {previewUrl && (
-            <div style={{ marginTop: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 600, color: '#4b5563' }}>선택한 이미지 미리보기:</span>
-              <div style={{
-                marginTop: 6,
-                maxHeight: 140,
-                borderRadius: 8,
-                overflow: 'hidden',
-                background: '#1f4436',
-                border: '1px solid #d1d5db',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-                <img src={previewUrl} alt="업로드 이미지 미리보기" style={{ width: '100%', height: 'auto', maxHeight: 140, objectFit: 'cover' }} />
-              </div>
-            </div>
-          )}
-
-          {/* 고급 문구 설정 토글 */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              style={{ background: 'none', border: 'none', color: '#1f4436', fontSize: 13, fontWeight: 600, cursor: 'pointer', padding: 0 }}
-            >
-              {showAdvanced ? '▲ 배너 내부 문구 접기' : '▼ 배너 내부 문구 직접 수정하기 (선택)'}
-            </button>
-          </div>
-
-          {showAdvanced && (
-            <div style={{ display: 'grid', gap: 12, background: '#fbfcfb', padding: 16, borderRadius: 8, border: '1px solid #e5ebe8' }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>상단 작은 배지 문구</label>
-                <input
-                  type="text"
-                  value={badgeText}
-                  onChange={(e) => setBadgeText(e.target.value)}
-                  style={{ width: '100%', padding: '7px 10px', border: '1px solid #ccd6d1', borderRadius: 4, fontSize: 13 }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>메인 헤드라인</label>
-                <input
-                  type="text"
-                  value={headline}
-                  onChange={(e) => setHeadline(e.target.value)}
-                  style={{ width: '100%', padding: '7px 10px', border: '1px solid #ccd6d1', borderRadius: 4, fontSize: 13 }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>설명 문구 (서브텍스트)</label>
-                <input
-                  type="text"
-                  value={subText}
-                  onChange={(e) => setSubText(e.target.value)}
-                  style={{ width: '100%', padding: '7px 10px', border: '1px solid #ccd6d1', borderRadius: 4, fontSize: 13 }}
-                />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>우측 버튼 문구</label>
-                <input
-                  type="text"
-                  value={buttonText}
-                  onChange={(e) => setButtonText(e.target.value)}
-                  style={{ width: '100%', padding: '7px 10px', border: '1px solid #ccd6d1', borderRadius: 4, fontSize: 13 }}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* 작성 중 실시간 미리보기 */}
-          <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, color: '#4b5563' }}>
-              작성 중인 배너 실시간 미리보기 (글꼴: Hahmlet 600, 서브: Noto Sans):
-            </span>
-            <BannerCardPreview
-              banner={{
-                imageUrl: previewUrl,
-                badgeText,
-                headline,
-                subText,
-                buttonText,
-              }}
-              device={previewDevice}
-            />
-          </div>
-
-          <div style={{ marginTop: 8 }}>
-            <button
-              type="submit"
-              disabled={pending}
-              style={{
-                padding: '10px 24px',
-                background: '#1f4436',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: 8,
-                fontSize: 14,
-                fontWeight: 600,
-                cursor: pending ? 'not-allowed' : 'pointer',
-                opacity: pending ? 0.7 : 1,
-              }}
-            >
-              {pending ? '등록 중...' : '새 배너 등록하기'}
-            </button>
-          </div>
-        </form>
+      {/* 1. 지금 쇼핑몰에 나오는 배너: 그 자리에서 문구 수정 */}
+      <section style={{ ...card, border: '2px solid #1f4436', boxShadow: '0 4px 16px rgba(31,68,54,0.12)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <span style={{ padding: '3px 10px', borderRadius: 999, fontSize: 12, fontWeight: 700, background: '#1f4436', color: '#fff' }}>● 지금 쇼핑몰에 노출 중</span>
+          {active && <strong style={{ fontSize: 16 }}>{active.title}</strong>}
+          {active && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#f3f4f6', color: '#4b5563' }}>{SEASON_LABELS[active.seasonType] || active.seasonType}</span>}
+        </div>
+        {active
+          ? <BannerEditor key={`${active.id}:${active.updatedAt}`} banner={active} device={previewDevice} flash={flash} />
+          : <p style={{ margin: 0, fontSize: 14, color: '#991b1b' }}>적용 중인 배너가 없습니다. 아래 목록에서 하나를 메인에 적용해 주세요.</p>}
       </section>
 
-      {/* 3. 배너 목록 및 선택 적용 */}
-      <section style={{ display: 'grid', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: '#1f4436' }}>
-              📋 등록된 배너 목록 ({banners.length}개)
-            </h2>
-            <p style={{ margin: '4px 0 0', fontSize: 12, color: '#6b7280' }}>
-              * <b>[선택 및 적용]</b>을 누르면 쇼핑몰에 단 1개의 활성 배너로 즉시 적용됩니다.
-            </p>
-          </div>
+      {/* 2. 새 배너 등록 (누르면 펼쳐짐) */}
+      <section style={{ display: 'grid', gap: 12 }}>
+        {!creating ? (
+          <button type="button" onClick={() => { setCreating(true); setMessage(null); }} style={{ ...btn(), padding: '12px 16px', fontSize: 14, borderStyle: 'dashed', borderWidth: 2 }}>
+            + 새 메인 배너 등록
+          </button>
+        ) : (
+          <>
+            <h2 style={{ fontSize: 16, margin: 0, color: '#1f4436' }}>새 메인 배너 등록 <span style={{ fontSize: 12, fontWeight: 400, color: '#6b7280' }}>— 지금 배너의 문구에서 시작합니다</span></h2>
+            <NewBannerForm base={active} device={previewDevice} flash={flash} onDone={() => setCreating(false)} />
+          </>
+        )}
+      </section>
 
-          {/* PC / 모바일 화면 뷰 토글 */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#f3f4f6', padding: 4, borderRadius: 8 }}>
-            <button
-              type="button"
-              onClick={() => setPreviewDevice('pc')}
-              style={{
-                padding: '5px 12px',
-                borderRadius: 6,
-                fontSize: 12,
-                fontWeight: 600,
-                border: 'none',
-                background: previewDevice === 'pc' ? '#1f4436' : 'transparent',
-                color: previewDevice === 'pc' ? '#ffffff' : '#4b5563',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              🖥️ PC 뷰
-            </button>
-            <button
-              type="button"
-              onClick={() => setPreviewDevice('mobile')}
-              style={{
-                padding: '5px 12px',
-                borderRadius: 6,
-                fontSize: 12,
-                fontWeight: 600,
-                border: 'none',
-                background: previewDevice === 'mobile' ? '#1f4436' : 'transparent',
-                color: previewDevice === 'mobile' ? '#ffffff' : '#4b5563',
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              📱 모바일 뷰
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gap: 20 }}>
-          {banners.map((banner) => {
-            const isActive = banner.isActive;
-            return (
-              <div
-                key={banner.id}
-                style={{
-                  background: '#ffffff',
-                  border: isActive ? '2px solid #1f4436' : '1px solid #e1e7e4',
-                  boxShadow: isActive ? '0 4px 16px rgba(31,68,54,0.12)' : '0 1px 3px rgba(0,0,0,0.04)',
-                  borderRadius: 12,
-                  padding: 20,
-                  display: 'grid',
-                  gap: 14,
-                }}
-              >
-                {/* 상단 메타 바 */}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      padding: '3px 10px',
-                      borderRadius: 999,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      background: isActive ? '#1f4436' : '#e5e7eb',
-                      color: isActive ? '#ffffff' : '#4b5563',
-                    }}>
-                      {isActive ? '★ 메인 적용 중' : '대기 중'}
-                    </span>
-                    <span style={{
-                      padding: '3px 8px',
-                      borderRadius: 4,
-                      fontSize: 11,
-                      background: '#f3f4f6',
-                      color: '#4b5563',
-                    }}>
-                      {SEASON_LABELS[banner.seasonType] || banner.seasonType}
-                    </span>
-                    <strong style={{ fontSize: 16, color: '#111827' }}>{banner.title}</strong>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    {!isActive ? (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => handleActivate(banner.id)}
-                        style={{
-                          padding: '7px 16px',
-                          background: '#1f4436',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: 6,
-                          fontSize: 13,
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        선택 및 메인 적용
-                      </button>
-                    ) : (
-                      <span style={{ fontSize: 13, fontWeight: 600, color: '#1f4436' }}>
-                        ✓ 현재 쇼핑몰 노출 중
-                      </span>
-                    )}
-
-                    {banner.id !== 'banner-default' && (
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => handleDelete(banner.id, banner.title)}
-                        style={{
-                          padding: '7px 12px',
-                          background: '#fff',
-                          color: '#dc2626',
-                          border: '1px solid #fca5a5',
-                          borderRadius: 6,
-                          fontSize: 13,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        삭제
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* 배너 실제 형태 미리보기 (카페24 .ondap-cta 동일 글꼴·스타일 렌더링) */}
-                <BannerCardPreview banner={banner} device={previewDevice} />
-
-                {/* 링크 및 상세 정보 */}
-                <div style={{ fontSize: 12, color: '#6b7280', display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-                  <span><b>링크</b>: <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#1f4436' }}>{banner.linkUrl}</a></span>
-                  <span><b>대체 텍스트(alt)</b>: {banner.altText}</span>
-                  {banner.imageUrl && <span><b>이미지 경로</b>: <code>{banner.imageUrl}</code></span>}
-                </div>
+      {/* 3. 나머지 등록 배너 */}
+      <section style={{ display: 'grid', gap: 12 }}>
+        <h2 style={{ fontSize: 16, margin: 0, color: '#1f4436' }}>보관 중인 배너 ({others.length}개)</h2>
+        {others.length === 0 && <p style={{ margin: 0, fontSize: 13, color: '#6b7280' }}>보관 중인 다른 배너가 없습니다.</p>}
+        {others.map((banner) => (
+          <div key={banner.id} style={card}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 4, background: '#f3f4f6', color: '#4b5563' }}>{SEASON_LABELS[banner.seasonType] || banner.seasonType}</span>
+                <strong style={{ fontSize: 15 }}>{banner.title}</strong>
               </div>
-            );
-          })}
-        </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" disabled={pending} onClick={() => handleActivate(banner.id)} style={btn('primary')}>메인에 적용</button>
+                {editingId !== banner.id && <button type="button" disabled={pending} onClick={() => setEditingId(banner.id)} style={btn()}>문구 수정</button>}
+                {banner.id !== 'banner-default' && <button type="button" disabled={pending} onClick={() => handleDelete(banner.id, banner.title)} style={btn('danger')}>삭제</button>}
+              </div>
+            </div>
+            {editingId === banner.id
+              ? <BannerEditor key={`${banner.id}:${banner.updatedAt}`} banner={banner} device={previewDevice} flash={flash} onClose={() => setEditingId(null)} />
+              : <BannerCardPreview banner={banner} device={previewDevice} />}
+          </div>
+        ))}
       </section>
     </div>
   );

@@ -331,9 +331,10 @@ test('13. 관리자 미리보기 글꼴 및 모바일 반응형 뷰 지원 검�
     'utf8'
   );
 
-  // 관리자 미리보기에 Hahmlet 명조 지정 확인
+  // 관리자 미리보기에 Hahmlet 명조 지정 확인 (사이트 제목 글꼴은 Noto Sans라 이 화면에서 Hahmlet을 직접 불러온다)
+  assert.ok(managerSrc.includes("Hahmlet({ subsets: ['latin'], weight: '600', preload: false })"), '배너 화면에서 Hahmlet 직접 로딩');
   assert.ok(
-    managerSrc.includes("fontFamily: \"var(--font-serif), 'Hahmlet', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif\""),
+    managerSrc.includes("fontFamily: `${hahmlet.style.fontFamily}, 'Hahmlet', 'Nanum Myeongjo', 'AppleMyungjo', 'Batang', serif`"),
     '관리자 미리보기 헤드라인에 Hahmlet 명조 폰트 패밀리 지정 확인'
   );
 
