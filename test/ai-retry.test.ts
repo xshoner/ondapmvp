@@ -67,3 +67,10 @@ test('시간 초과는 같은 모델로 다시 기다리지 않고 다음 모델
   );
   assert.deepEqual(calls, ['a', 'b']);
 });
+
+test('첫 키의 응답이 깨졌으면(잘린 JSON) 다음 키로 넘어가고, 모두 깨지면 그렇게 알린다', async () => {
+  const broken = () => { throw Object.assign(new Error('AI 응답을 JSON으로 읽지 못했습니다.'), { status: null, broken: true }); };
+  const r = await callWithRetry(s('a', 'b'), async (slot) => (slot.model === 'a' ? broken() : '{"ok":1}'), noSleep);
+  assert.equal(r.model, 'b');
+  await assert.rejects(callWithRetry(s('a', 'b'), async () => broken(), noSleep), /비었거나 중간에 잘렸습니다/);
+});

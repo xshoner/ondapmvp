@@ -44,16 +44,24 @@ export function createRecommendationServices(deps: ServiceDependencies): Recomme
       if (typeof command.description !== 'string' || !command.description.trim() || command.description.length > 12000) throw new ContractError('description', '상품 원자료를 입력해 주세요.');
       if (!(await store.load()).products.some((p) => p.productNo === no)) throw new StoreError('not_found', '상품을 찾지 못했습니다.');
       try { return await deps.suggest(no, command.description); }
-      catch { throw new StoreError('ai_failed', 'AI 제안을 받지 못했습니다. 작성한 내용은 유지됩니다.'); }
+      catch (e) {
+        // 우리가 만든 안내(StoreError)만 그대로 보여 주고, 외부 오류 원문은 숨긴다
+        if (e instanceof StoreError) throw e;
+        throw new StoreError('ai_failed', 'AI 제안을 받지 못했습니다. 작성한 내용은 유지됩니다.');
+      }
     }); },
     loadPolicy() { return run(true, async (store) => (await store.load()).policy); },
     savePolicy(command) { return run(true, (store) => store.savePolicy(parseRecommendationPolicy(command?.policy), expected(command?.expectedUpdatedAt)), 'save_failed'); },
   };
 }
 
+// 줄바꿈·연속 공백 차이는 같은 문장으로 본다 (카페24 상세 설명은 줄바꿈이 많고, AI는 이를 공백 하나로 옮기곤 한다)
+const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+
 // AI 응답은 원자료에 실제로 있는 연속 근거와 유효한 점수만 채택한다.
 export function groundSuggestion(productNo: number, description: string, raw: unknown): AssessmentSuggestion {
   const base = parseProductAssessment({ productNo, reviewed: false, factors: {} });
+  const source2 = squash(description);
   const source = raw && typeof raw === 'object' ? (raw as { factors?: unknown }).factors : undefined;
   let count = 0;
   if (Array.isArray(source)) {
@@ -61,8 +69,10 @@ export function groundSuggestion(productNo: number, description: string, raw: un
     for (const item of source) {
       if (!item || !FACTOR_IDS.includes(item.key) || seen.has(item.key)) continue;
       seen.add(item.key);
-      if (!Number.isInteger(item.score) || item.score < 0 || item.score > 10 || typeof item.basis !== 'string' || !item.basis.trim() || item.basis.length > 2000 || !description.includes(item.basis)) continue;
-      base.factors[item.key as typeof FACTOR_IDS[number]] = { score: item.score, basis: item.basis, method: 'numeric', rubricVersion: createDraftRubric().version }; count++;
+      if (!Number.isInteger(item.score) || item.score < 0 || item.score > 10 || typeof item.basis !== 'string' || item.basis.length > 2000) continue;
+      const basis = squash(item.basis);
+      if (!basis || !source2.includes(basis)) continue;
+      base.factors[item.key as typeof FACTOR_IDS[number]] = { score: item.score, basis, method: 'numeric', rubricVersion: createDraftRubric().version }; count++;
     }
   }
   if (!count) throw new Error('원자료에 일치하는 유효 제안이 없습니다.');

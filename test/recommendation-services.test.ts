@@ -184,3 +184,13 @@ test('AI 제안은 근거가 있는 중간 정수 점수를 기준점으로 바�
   ] });
   assert.deepEqual(['skill', 'locality', 'distribution', 'history'].map(k => result.factors[k as keyof typeof result.factors].score), [3, 6, 7, 9]);
 });
+
+test('AI 근거가 원자료와 줄바꿈·공백만 다르면 같은 문장으로 채택한다', () => {
+  const source = '1970년대부터 3대째\n상주에서 곶감을 만들어 온 농가입니다.\n\n· 연간 2,000상자 한정 생산';
+  const r = groundSuggestion(1, source, { factors: [
+    { key: 'history', score: 6, basis: '1970년대부터 3대째 상주에서 곶감을 만들어 온 농가입니다.' },
+    { key: 'distribution', score: 5, basis: ' 연간 2,000상자  한정 생산 ' },
+  ] });
+  assert.equal(r.factors.history.basis, '1970년대부터 3대째 상주에서 곶감을 만들어 온 농가입니다.');
+  assert.equal(r.factors.distribution.basis, '연간 2,000상자 한정 생산');
+});
