@@ -22,13 +22,17 @@ export interface PackagingOptionInfo {
   fetchedAt?: number;
 }
 
+// 인쇄물 1종(스티커 또는 엽서)마다 포장비 1회. 둘 다면 2회, 인쇄물이 없어도 포장 서비스 1회
+export const printUnits = (withSticker: boolean, withCard: boolean): 1 | 2 => (withSticker && withCard ? 2 : 1);
+
 /**
- * 포장 서비스 총액 계산 (개당 포장비 × 수량)
+ * 포장 서비스 총액 계산 (개당 포장비 × 인쇄물 종수 × 수량)
  * 포장비가 null이거나 유효하지 않은 경우 null 반환 (임의 0원 처리 금지)
  */
 export function calcPackagingTotal(
   unitPrice: number | null | undefined,
   quantity: number,
+  units = 1,
 ): number | null {
   if (unitPrice === null || unitPrice === undefined || !Number.isSafeInteger(unitPrice) || unitPrice < 0) {
     return null;
@@ -36,7 +40,7 @@ export function calcPackagingTotal(
   if (!Number.isSafeInteger(quantity) || quantity <= 0) {
     return null;
   }
-  const total = unitPrice * quantity;
+  const total = unitPrice * units * quantity;
   return Number.isSafeInteger(total) ? total : null;
 }
 
@@ -48,9 +52,10 @@ export function calcExpectedOrderTotal(
   productUnitPrice: number,
   packagingUnitPrice: number | null | undefined,
   quantity: number,
+  units = 1,
 ): number | null {
   if (!Number.isSafeInteger(productUnitPrice) || productUnitPrice < 0) return null;
-  const pkgTotal = calcPackagingTotal(packagingUnitPrice, quantity);
+  const pkgTotal = calcPackagingTotal(packagingUnitPrice, quantity, units);
   if (pkgTotal === null) return null;
   const total = productUnitPrice * quantity + pkgTotal;
   return Number.isSafeInteger(total) ? total : null;

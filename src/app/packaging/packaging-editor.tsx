@@ -1570,6 +1570,8 @@ export function PackagingEditor(props: Props) {
           cutClip={cutClip}
           product={product}
           quantity={quantity}
+          withSticker={withSticker}
+          withCard={withCard}
           from={from}
           packagingOption={packagingOption}
           onEditMore={() => setResult(null)}

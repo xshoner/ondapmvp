@@ -851,3 +851,45 @@ test('dapcue 옵션 상품 11(#quantity 없음)·수동 선택 전환 및 주문
   });
   assert.equal(storage.getItem('ondap_packaging'), null);
 });
+
+test('스티커+엽서 디자인이면 2종 포장 옵션을, 2종 옵션이 없으면 1종을 고르고 알린다', async () => {
+  const run = async (values: [string, string][], design: { sticker: unknown; card: unknown }) => {
+    const doc = new MockDocument();
+    const tr = new MockElement('tr');
+    const th = new MockElement('th');
+    th.textContent = '답례포장 서비스';
+    const sel = new MockElement('select');
+    sel.id = 'product_option_id1';
+    sel.setAttribute('option_title', '답례포장 서비스');
+    const opts = [['*', '- [필수] 옵션을 선택해 주세요 -'], ...values].map(([v, t]) => {
+      const o = new MockElement('option'); o.value = v; o.textContent = t; (o as unknown as { text: string }).text = t; return o;
+    });
+    (sel as unknown as { options: MockElement[] }).options = opts;
+    sel.value = '*';
+    tr.appendChild(th);
+    tr.appendChild(sel);
+    doc.body.appendChild(tr);
+    const qtyOpt = new MockElement('input');
+    qtyOpt.className = 'quantity_opt';
+    qtyOpt.value = '1';
+    doc.body.appendChild(qtyOpt);
+    const timers: (() => void)[] = [];
+    const location = { pathname: '/product/detail.html', search: '?product_no=11&ondap_code=OD-A2B3-C4D5&ondap_qty=10', href: 'https://dapcue.cafe24.com/product/detail.html?product_no=11&ondap_code=OD-A2B3-C4D5&ondap_qty=10' };
+    const fetch = async () => ({ ok: true, json: async () => ({ code: 'OD-A2B3-C4D5', ...design }) });
+    const win = { location, fetch, jQuery: () => ({ trigger: () => {} }), addEventListener() {} };
+    new Function('window', 'document', 'location', 'localStorage', 'navigator', 'fetch', 'setTimeout', 'clearTimeout', 'Event', 'URL', 'URLSearchParams', readFileSync(resolve('public/cafe24/ondap-helper.js'), 'utf8'))(
+      win, doc, location, new MockLocalStorage(), {}, fetch, (cb: () => void) => { timers.push(cb); return timers.length; }, () => {}, class {}, URL, URLSearchParams,
+    );
+    await new Promise((r) => setImmediate(r)); // 디자인 조회 응답
+    for (const t of timers.slice()) t();
+    return { value: sel.value, qty: qtyOpt.value, banner: doc.getElementById('ondap-banner')?.innerHTML ?? '' };
+  };
+  const both = { sticker: { shape: 'circle', sizeCm: 4 }, card: { sizeMm: '74x50' } };
+  const withCombo: [string, string][] = [['A', '신청 (+100원)'], ['B', '신청-스티커+엽서 (+200원)'], ['C', '신청안함']];
+  assert.equal((await run(withCombo, both)).value, 'B');
+  assert.equal((await run(withCombo, { sticker: both.sticker, card: null })).value, 'A');
+  const noCombo = await run([['A', '신청 (+100원)'], ['C', '신청안함']], both);
+  assert.equal(noCombo.value, 'A');
+  assert.equal(noCombo.qty, '10');
+  assert.ok(noCombo.banner.includes('엽서 포장비는 반영되지 않았어요'));
+});

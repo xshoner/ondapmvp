@@ -2,7 +2,7 @@
 
 import { won } from '@/lib/result-query.ts';
 import { PLACEHOLDER_BLANK } from '@/packaging/rules.ts';
-import { calcPackagingTotal, calcExpectedOrderTotal, type PackagingOptionInfo } from '@/packaging/pricing.ts';
+import { calcPackagingTotal, calcExpectedOrderTotal, printUnits, type PackagingOptionInfo } from '@/packaging/pricing.ts';
 import type { CardSizeMm, PackagingStyle, StickerShape, StickerSizeCm, TextLayer } from '@/packaging/types.ts';
 import type { EditorLayer } from '../editor-types.ts';
 
@@ -77,11 +77,12 @@ export function Step3Review(props: Props) {
   } = props;
 
   const productTotal = product.price * quantity;
+  const units = printUnits(withSticker, withCard);
   const packagingTotal =
-    packagingOption?.status === 'confirmed' ? calcPackagingTotal(packagingOption.unitPrice, quantity) : null;
+    packagingOption?.status === 'confirmed' ? calcPackagingTotal(packagingOption.unitPrice, quantity, units) : null;
   const expectedTotal =
     packagingOption?.status === 'confirmed'
-      ? calcExpectedOrderTotal(product.price, packagingOption.unitPrice, quantity)
+      ? calcExpectedOrderTotal(product.price, packagingOption.unitPrice, quantity, units)
       : null;
 
   const stickerTextLayers = layers.filter((l): l is TextLayer => l.type === 'text');
@@ -222,7 +223,7 @@ export function Step3Review(props: Props) {
               packagingOption.unitPrice !== null &&
               packagingTotal !== null ? (
               <span className="num">
-                {won(packagingOption.unitPrice)} × {quantity.toLocaleString('ko-KR')}개 = {won(packagingTotal)}
+                {won(packagingOption.unitPrice)} × {units === 2 ? '2종(스티커+엽서) × ' : ''}{quantity.toLocaleString('ko-KR')}개 = {won(packagingTotal)}
               </span>
             ) : (
               <span className="num muted" style={{ fontWeight: 500 }}>

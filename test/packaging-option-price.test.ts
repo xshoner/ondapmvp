@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchPackagingOption, resolvePackagingOptionFromVariants } from '../src/cafe24/client.ts';
-import { calcExpectedOrderTotal } from '../src/packaging/pricing.ts';
+import { calcExpectedOrderTotal, calcPackagingTotal, printUnits } from '../src/packaging/pricing.ts';
 
 const item = (value: string, amount: string) => ({
   variant_code: 'P00000BW000B', options: [{ name: '포장 디자인 서비스', value }],
@@ -17,6 +17,13 @@ test('포장 신청 금액은 상품별로 계산하고 불확실한 값은 확�
   ]).unitPrice, 100);
   assert.equal(calcExpectedOrderTotal(50000, 100, 10), 501000);
   assert.equal(resolvePackagingOptionFromVariants(48, [item('신청', '0.00')]).unitPrice, 0);
+  // 스티커+엽서 옵션 값이 따로 있어도 1종 단가로 확정하고, 2종이면 포장비를 두 번 더한다
+  assert.equal(resolvePackagingOptionFromVariants(48, [item('신청', '100.00'), item('신청-스티커+엽서', '200.00'), item('신청안함', '0.00')]).unitPrice, 100);
+  assert.equal(printUnits(true, true), 2);
+  assert.equal(printUnits(true, false), 1);
+  assert.equal(printUnits(false, false), 1);
+  assert.equal(calcPackagingTotal(100, 10, printUnits(true, true)), 2000);
+  assert.equal(calcExpectedOrderTotal(50000, 100, 10, 2), 502000);
   for (const text of ['신청하지 않음', '불필요', '신청안함']) {
     assert.equal(resolvePackagingOptionFromVariants(48, [item(text, '150.00')]).status, 'unconfirmed');
   }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { orderUrl } from '@/packaging/client.ts';
 import { isMobileUA } from '@/lib/device.ts';
-import type { PackagingOptionInfo } from '@/packaging/pricing.ts';
+import { printUnits, type PackagingOptionInfo } from '@/packaging/pricing.ts';
 import { won } from '@/lib/result-query.ts';
 
 interface Props {
@@ -17,6 +17,8 @@ interface Props {
     url: string;
   };
   quantity: number;
+  withSticker: boolean;
+  withCard: boolean;
   from: string;
   packagingOption?: PackagingOptionInfo | null;
   onEditMore: () => void;
@@ -29,6 +31,8 @@ export function ResultModal({
   cutClip,
   product,
   quantity,
+  withSticker,
+  withCard,
   from,
   packagingOption,
   onEditMore,
@@ -37,7 +41,6 @@ export function ResultModal({
   const [qr, setQr] = useState<string | null>(null);
   const [currentOption, setCurrentOption] = useState<PackagingOptionInfo | null>(packagingOption ?? null);
   const [isCheckingLatest, setIsCheckingLatest] = useState(Boolean(product.productNo));
-  const [ordering, setOrdering] = useState(false);
 
   // 모달 진입 시 최신 가격 재조회 및 실패 처리
   useEffect(() => {
@@ -90,41 +93,7 @@ export function ResultModal({
     };
   }, [product.productNo]);
 
-  // 창을 오래 열어 둔 뒤 주문하러 갈 때 이동 직전 최종 가격 재확인
-  const handleOrderGo = async (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!product.productNo) return;
-    e.preventDefault();
-    if (ordering) return;
-    setOrdering(true);
-    const targetHref = orderUrl(product.url, code, quantity);
-    // 사용자 클릭 중 창을 열어야 비동기 조회 뒤 팝업 차단을 피할 수 있다.
-    const orderWindow = from === 'cafe24' ? null : window.open('about:blank', '_blank');
-    if (orderWindow) orderWindow.opener = null;
-
-    try {
-      const res = await fetch(`/api/packaging/option-price?product=${product.productNo}&refresh=1`, { signal: AbortSignal.timeout(5000), cache: 'no-store' });
-      if (res.ok) {
-        const json = await res.json();
-        const data: PackagingOptionInfo = json?.data ?? json;
-        if (data && data.productNo === product.productNo) {
-          setCurrentOption(data);
-        } else {
-          setCurrentOption({ status: 'unconfirmed', productNo: product.productNo, unitPrice: null, reason: 'api_error' });
-        }
-      } else {
-        setCurrentOption({ status: 'unconfirmed', productNo: product.productNo, unitPrice: null, reason: 'api_error' });
-      }
-    } catch {
-      setCurrentOption({ status: 'unconfirmed', productNo: product.productNo, unitPrice: null, reason: 'api_error' });
-    } finally {
-      setOrdering(false);
-      if (from === 'cafe24' || !orderWindow) {
-        window.location.href = targetHref;
-      } else {
-        orderWindow.location.href = targetHref;
-      }
-    }
-  };
+  const units = printUnits(withSticker, withCard);
 
   const copyCode = async () => {
     try {
@@ -212,7 +181,7 @@ export function ResultModal({
               {isCheckingLatest ? (
                 <>최신 포장비를 확인하고 있습니다...{' '}</>
               ) : currentOption?.status === 'confirmed' && currentOption.unitPrice !== null ? (
-                <>예상 포장비는 {won(currentOption.unitPrice)} × {quantity.toLocaleString('ko-KR')}개 = <b>{won(currentOption.unitPrice * quantity)}</b>입니다.{' '}</>
+                <>예상 포장비는 {won(currentOption.unitPrice)} × {units === 2 ? '2종(스티커+엽서) × ' : ''}{quantity.toLocaleString('ko-KR')}개 = <b>{won(currentOption.unitPrice * units * quantity)}</b>입니다.{' '}</>
               ) : (
                 <>예상 포장비는 쇼핑몰 상세 페이지에서 확인해 주세요.{' '}</>
               )}
@@ -248,9 +217,8 @@ export function ResultModal({
             href={orderUrl(product.url, code, quantity)}
             target={from === 'cafe24' ? '_self' : '_blank'}
             rel="noreferrer"
-            onClick={handleOrderGo}
           >
-            {ordering ? '최신 가격 확인 후 이동 중...' : '주문하러 가기 ›'}
+            주문하러 가기 ›
           </a>
           <button type="button" className="btn ghost block" onClick={onEditMore}>
             디자인 더 수정하기

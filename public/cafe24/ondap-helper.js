@@ -148,7 +148,12 @@
     return POSITIVE_OPT_REGEX.test(choiceText);
   }
 
-  function findAndSelectPackagingOption() {
+  // 스티커+엽서 2종을 함께 신청하는 옵션 값 (예: '신청-스티커+엽서 (+200원)'). src/cafe24/client.ts 와 같은 규칙
+  var COMBO_OPT_REGEX = /엽서|카드|2\s*종/;
+
+  // prints: 디자인의 인쇄물 종수 (2 = 스티커+엽서). 2종이면 2종 옵션 값을, 아니면 1종 값을 고른다. 없으면 다른 쪽이라도 고른다
+  function findAndSelectPackagingOption(prints) {
+    var choices = [];
     var selects = document.querySelectorAll('select');
     for (var i = 0; i < selects.length; i++) {
       var sel = selects[i];
@@ -160,11 +165,7 @@
         var groupName = opt.parentElement && opt.parentElement.tagName === 'OPTGROUP' ? opt.parentElement.label : '';
         var context = (optionName + ' ' + groupName).trim();
         if (opt.value && opt.value !== '*' && opt.value !== '**' && !opt.disabled && isPackagingApplicationChoice(context, opt.text)) {
-          if (sel.value !== opt.value) {
-            sel.value = opt.value;
-            fire(sel);
-          }
-          return opt.text.trim();
+          choices.push({ el: sel, opt: opt, text: opt.text.trim() });
         }
       }
     }
@@ -173,17 +174,19 @@
       var radio = radios[r];
       var label = radio.closest('label') || document.querySelector('label[for="' + radio.id + '"]');
       var text = (label ? label.textContent : '') + ' ' + (radio.value || '');
-      var row = radio.closest('tr');
-      var context = (radio.getAttribute('option_title') || '') + ' ' + (row && row.querySelector('th') ? row.querySelector('th').textContent : '');
-      if (isPackagingApplicationChoice(context, text)) {
-        if (!radio.checked) {
-          radio.checked = true;
-          fire(radio);
-        }
-        return text.trim();
-      }
+      var rrow = radio.closest('tr');
+      var rcontext = (radio.getAttribute('option_title') || '') + ' ' + (rrow && rrow.querySelector('th') ? rrow.querySelector('th').textContent : '');
+      if (isPackagingApplicationChoice(rcontext, text)) choices.push({ el: radio, text: text.trim() });
     }
-    return null;
+    var want = prints === 2;
+    var pick = choices.filter(function (c) { return COMBO_OPT_REGEX.test(c.text) === want; })[0] || choices[0];
+    if (!pick) return null;
+    if (pick.opt ? pick.el.value !== pick.opt.value : !pick.el.checked) {
+      if (pick.opt) pick.el.value = pick.opt.value;
+      else pick.el.checked = true;
+      fire(pick.el);
+    }
+    return { text: pick.text, combo: COMBO_OPT_REGEX.test(pick.text) };
   }
 
   // 카페24 상품 스크립트가 페이지 로딩 뒤 수량을 1로 다시 맞추므로, 로딩이 끝날 때까지 몇 번 더 맞춘다.
@@ -263,6 +266,9 @@
     var qty = state.qty;
     var autoOptSelected = false;
     var manualPackagingChoice = false;
+    // 디자인의 인쇄물 종수 (0 = 아직 모름). 카페24는 옵션을 바꿔 고르면 품목 줄이 하나 더 생기므로 알게 된 뒤에 한 번만 고른다
+    var prints = 0;
+    var comboMissing = false;
 
     var renderBanner = function () {
       var optInputs = visibleOptionQuantities();
@@ -272,6 +278,7 @@
         banner(
           '포장 디자인 ' + badge(state.code) + ' 저장 완료.<br>' +
           '<b>포장 디자인 옵션과 수량(' + qty + '개)을 자동으로 선택</b>하고 총 결제 금액을 맞췄어요.<br>' +
+          (comboMissing ? '<b>스티커+엽서 옵션이 없어 엽서 포장비는 반영되지 않았어요.</b> 고객센터에 문의해 주세요.<br>' : '') +
           '주문서에서 상품·수량·코드를 다시 확인해요.',
           [copyButton(state.code)]
         );
@@ -288,16 +295,26 @@
     if (state.code) {
       var applyQuantity = keepQuantity(qty);
       var trySelect = function () {
-        if (manualPackagingChoice || !isCafe24Ready(no)) return;
-        var optText = findAndSelectPackagingOption();
+        if (!prints || manualPackagingChoice || !isCafe24Ready(no)) return;
+        var optText = findAndSelectPackagingOption(prints);
         if (optText) {
+          comboMissing = prints === 2 && !optText.combo;
           if (!autoOptSelected) setTimeout(renderBanner, 300);
           autoOptSelected = true;
           applyQuantity();
           setTimeout(applyQuantity, 150);
         }
       };
-      trySelect();
+      var setPrints = function (n) {
+        if (prints) return;
+        prints = n;
+        trySelect();
+      };
+      if (window.fetch) {
+        fetch(APP + '/api/design/' + state.code).then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) { setPrints(d && d.sticker && d.card ? 2 : 1); }, function () { setPrints(1); });
+        setTimeout(function () { setPrints(1); }, 3000); // 답례큐 응답이 늦으면 1종으로 진행
+      } else setPrints(1);
       [150, 300, 600, 1000, 1800, 2800, 4500, 6500].forEach(function (ms) { setTimeout(trySelect, ms); });
       window.addEventListener('load', trySelect);
 
