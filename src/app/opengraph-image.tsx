@@ -21,7 +21,7 @@ export default async function Image() {
             <div style={{ width: 18, height: 18, background: '#c4493b', transform: 'rotate(45deg)', borderRadius: 2 }} />
             {BRAND}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Hahmlet', fontSize: 72, color: '#ffffff', lineHeight: 1.25, letterSpacing: -2 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Display', fontSize: 72, color: '#ffffff', lineHeight: 1.25, letterSpacing: -2 }}>
             <span>{TITLE[0]}</span>
             <span>{TITLE[1]}</span>
           </div>
@@ -30,7 +30,7 @@ export default async function Image() {
               <span>{SUB[0]}</span>
               <span>{SUB[1]}</span>
             </div>
-            <span style={{ fontFamily: 'Hahmlet', fontSize: 30, color: '#d6be8c', letterSpacing: 18 }}>{MARKS}</span>
+            <span style={{ fontFamily: 'Display', fontSize: 30, color: '#d6be8c', letterSpacing: 18 }}>{MARKS}</span>
           </div>
         </div>
       </div>

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { sans, serif } from './fonts.ts';
+import { sans } from './fonts.ts';
 import './globals.css';
 import { siteUrl } from '@/lib/site.ts';
 import { WebVitals } from './components/web-vitals.tsx';
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="ko" className={sans.variable}>
       <head><script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt', function (event) { event.preventDefault(); });" }} /></head>
       <body>{children}<WebVitals /></body>
     </html>

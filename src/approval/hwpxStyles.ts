@@ -85,12 +85,12 @@ export function createStyleRegistry() {
   const CP_META = registerCharPr({ height: 850, bold: false, color: '#4B5563' }); // id=7 (8.5pt 보통)
 
   // 3. paraPr 사전 등록 (연속 번호 0..n-1, 문단 테두리 없음, 줄간격 180%)
-  const PP_LEFT = registerParaPr({ align: 'LEFT', prev: 0, next: 0, lineSpacingPercent: 150 }); // id=0 (줄간격 150%)
-  const PP_CENTER = registerParaPr({ align: 'CENTER', prev: 0, next: 0, lineSpacingPercent: 150 }); // id=1
-  const PP_RIGHT = registerParaPr({ align: 'RIGHT', prev: 0, next: 0, lineSpacingPercent: 150 }); // id=2
-  const PP_HEADING = registerParaPr({ align: 'LEFT', prev: 1600, next: 600, lineSpacingPercent: 140, keepWithNext: true }); // id=3 (위16pt, 아래6pt)
-  const PP_TITLE = registerParaPr({ align: 'CENTER', prev: 1800, next: 1000, lineSpacingPercent: 140 }); // id=4 (결재란과 위18pt, 아래10pt)
-  const PP_META = registerParaPr({ align: 'LEFT', prev: 1400, next: 200, lineSpacingPercent: 140 }); // id=5 (위14pt)
+  const PP_LEFT = registerParaPr({ align: 'LEFT', prev: 0, next: 0, lineSpacingPercent: 130 }); // id=0 (줄간격 130%: 1장 유지)
+  const PP_CENTER = registerParaPr({ align: 'CENTER', prev: 0, next: 0, lineSpacingPercent: 130 }); // id=1
+  const PP_RIGHT = registerParaPr({ align: 'RIGHT', prev: 0, next: 0, lineSpacingPercent: 130 }); // id=2
+  const PP_HEADING = registerParaPr({ align: 'LEFT', prev: 700, next: 400, lineSpacingPercent: 140, keepWithNext: true }); // id=3 (위7pt, 아래4pt: 결재란을 키운 만큼 줄여 1장 유지)
+  const PP_TITLE = registerParaPr({ align: 'CENTER', prev: 500, next: 600, lineSpacingPercent: 140 }); // id=4 (결재란과 위5pt, 아래6pt)
+  const PP_META = registerParaPr({ align: 'LEFT', prev: 500, next: 200, lineSpacingPercent: 140 }); // id=5 (위5pt)
 
   const PP_TBL_LEFT = registerParaPr({ align: 'LEFT', prev: 0, next: 0, lineSpacingPercent: 100 }); // id=6 (표 담는 문단)
   const PP_TBL_RIGHT = registerParaPr({ align: 'RIGHT', prev: 0, next: 0, lineSpacingPercent: 100 }); // id=7 (표 담는 문단, 우측)

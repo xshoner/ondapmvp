@@ -1,4 +1,4 @@
-import { CONTRACT_VERSION, FACTOR_IDS, type AssessmentMethod, type ExclusionCode, type ProductAssessment, type ProductSnapshot, type RecommendationItem, type RecommendationResponse } from './contracts.ts';
+import { CONTRACT_VERSION, FACTOR_IDS, type AssessmentMethod, type ExclusionCode, type ManualPick, type ProductAssessment, type ProductSnapshot, type RecommendationItem, type RecommendationRequest, type RecommendationResponse } from './contracts.ts';
 import { ContractError, parseProductAssessment, parseRecommendationPolicy, parseRecommendationRequest } from './validation.ts';
 
 function webUrl(value: unknown): boolean {
@@ -65,9 +65,39 @@ export function evaluateRecommendation(products: readonly ProductSnapshot[], raw
   if (standard) items.push({ ...standard, rank: 1, slot: 'standard', reasons: [standard.priceValueScore === null ? '적격 상품 중 행사 적합도가 가장 높습니다.' : '적격 상품 중 행사 적합도와 예산 사용 비율을 종합한 점수가 가장 높습니다.', ...standard.reasons] });
   if (practical) items.push({ ...practical, rank: 2, slot: 'practical', reasons: ['표준안을 제외한 적격 상품 중 단가가 가장 낮습니다.', ...practical.reasons] });
   if (formal) items.push({ ...formal, rank: 3, slot: 'formal', reasons: [`표준안과 실속안을 제외한 적격 상품 중 상품 특성 점수가 가장 높습니다 (${formal.rarityValue.toFixed(1)}점).${formal.rarityValue < standard.rarityValue ? ` 표준안의 상품 특성 점수는 ${standard.rarityValue.toFixed(1)}점입니다.` : ''}`, ...formal.reasons] });
+  applyManualPicks(items, policy.manualPicks?.[`${request.event}:${request.relation}`], products, candidates, request, F);
   const notices: RecommendationResponse['notices'] = [];
   if (items.length === 0) notices.push({ code: 'no_candidates', message: '조건에 맞는 상품이 없습니다. 조건 또는 제외 사유를 확인해 주세요.' });
   else if (items.length < 3) notices.push({ code: 'few_candidates', message: `조건을 충족한 상품은 ${items.length}개입니다. 기준을 자동 완화하지 않았습니다.` });
   if (items.some((i) => i.assessmentMethod !== 'numeric')) notices.push({ code: 'legacy_assessment', message: '과거 수준형 평가가 포함되어 있습니다. 새 수치형 평가와 구분해 확인해 주세요.' });
   return { contractVersion: CONTRACT_VERSION, algorithmVersion: 'three-plans-v1', policyVersion: policy.version, request, items, exclusions, notices };
+}
+
+const SLOTS = ['standard', 'practical', 'formal'] as const;
+// 관리자 직권 지정은 자격·예산과 무관하게 지정 순위에 넣는다. 구매할 수 없는 상품(품절·미진열)과
+// 고객이 직접 뺀 상품만 건너뛰고, 빈 순위는 알고리즘 결과로 순서대로 채운다.
+function applyManualPicks(items: RecommendationItem[], picks: ManualPick[] | undefined, products: readonly ProductSnapshot[], candidates: RecommendationItem[], request: RecommendationRequest, F: number): void {
+  if (!picks?.length) return;
+  const byNo = new Map(products.map((p) => [p.productNo, p]));
+  const computed = new Map(candidates.map((c) => [c.productNo, c]));
+  const forced = new Map<number, RecommendationItem>();
+  for (const pick of picks) {
+    const product = byNo.get(pick.productNo);
+    if (!product || !product.display || !product.selling || product.soldOut || request.excludedProductNos.includes(pick.productNo)) continue;
+    const base = computed.get(pick.productNo) ?? { productNo: product.productNo, name: product.name, unitPrice: product.price, itemSubtotal: product.price * request.quantity, imageUrl: product.imageUrl, productUrl: product.productUrl, eventFormality: F, rarityValue: 0, evidenceCount: 0, assessmentMethod: 'numeric' as const, assessmentUpdatedAt: null, rubricVersions: [], eventFitScore: 0, priceValueScore: null, recommendationScore: 0, rank: 0, reasons: [] };
+    forced.set(pick.rank, { ...base, recommendationScore: pick.score, manual: true, reasons: ['답례큐 큐레이터가 이 상황에 맞춰 직접 고른 상품이에요.'] });
+  }
+  if (!forced.size) return;
+  const forcedNos = new Set([...forced.values()].map((x) => x.productNo));
+  const rest = items.filter((x) => !forcedNos.has(x.productNo));
+  const out: RecommendationItem[] = [];
+  for (let rank = 1; rank <= 3; rank++) {
+    const item = forced.get(rank) ?? rest.shift();
+    if (!item) continue;
+    const slot = SLOTS[out.length];
+    // 순위가 밀린 알고리즘 상품의 첫 설명은 원래 자리 기준이라 맞지 않는다.
+    const reasons = item.manual || item.slot === slot ? item.reasons : ['답례큐 알고리즘이 함께 추천한 상품이에요.', ...item.reasons.slice(1)];
+    out.push({ ...item, rank: out.length + 1, slot, reasons });
+  }
+  items.splice(0, items.length, ...out);
 }

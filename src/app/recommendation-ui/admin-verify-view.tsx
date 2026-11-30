@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type {
   AdminWorkspace,
   EventId,
+  ManualPick,
+  PolicyDocument,
+  ProductSnapshot,
   RecommendationRequest,
   RecommendationResponse,
   RecommendationServices,
@@ -36,6 +39,7 @@ export function CoreAdminVerifyView({
   const [selectedCell, setSelectedCell] = useState<{ event: EventId; relation: RelationId } | null>(null);
   const [cellResults, setCellResults] = useState<Record<string, CellResult>>({});
   const [isRunning, setIsRunning] = useState(false);
+  const [policyDoc, setPolicyDoc] = useState<PolicyDocument | undefined>(initialWorkspace?.policy);
 
   // 실행 세대 번호 (빠른 예산 변경 시 이전 계산 역전 방지) [P2-7]
   const runIdRef = useRef(0);
@@ -318,7 +322,7 @@ export function CoreAdminVerifyView({
                                 fontWeight: idx === 0 ? 600 : 400,
                               }}
                             >
-                              {idx + 1}. {item.name}{' '}
+                              {idx + 1}. {item.manual && <span style={{ color: '#B45309', fontWeight: 700 }}>[직권] </span>}{item.name}{' '}
                               <span style={{ color: 'var(--pine, #2D5A43)', fontSize: 11 }}>
                                 ({item.recommendationScore.toFixed(1)})
                               </span>
@@ -359,6 +363,17 @@ export function CoreAdminVerifyView({
             </button>
           </div>
 
+          {policyDoc && initialWorkspace && (
+            <ManualPickEditor
+              key={selectedKey}
+              scenarioKey={selectedKey!}
+              products={initialWorkspace.products}
+              policyDoc={policyDoc}
+              services={services}
+              onSaved={(doc) => { setPolicyDoc(doc); runAllScenarios(budget); }}
+            />
+          )}
+
           {activeCellResult.status === 'loading' ? (
             <div>계산 진행 중…</div>
           ) : activeCellResult.status === 'error' ? (
@@ -383,7 +398,7 @@ export function CoreAdminVerifyView({
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                     <span style={{ fontWeight: 700 }}>
-                      {item.rank}위. {item.name} ({won(item.unitPrice)})
+                      {item.rank}위. {item.manual && <span style={{ color: '#B45309' }}>[관리자 직권] </span>}{item.name} ({won(item.unitPrice)})
                     </span>
                     <span style={{ fontWeight: 700, color: 'var(--pine, #2D5A43)' }}>
                       추천점수 S: {item.recommendationScore.toFixed(1)}점
@@ -396,6 +411,83 @@ export function CoreAdminVerifyView({
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+type PickRow = { productNo: string; score: string };
+
+// 관리자 직권 지정: 이 행사×관계의 1~3순위를 모든 등록 상품 중에서 직접 고르고 점수를 넣는다.
+// 저장하면 고객 추천에도 예산·자격과 무관하게 지정 순위로 반영된다.
+function ManualPickEditor({ scenarioKey, products, policyDoc, services, onSaved }: {
+  scenarioKey: string;
+  products: ProductSnapshot[];
+  policyDoc: PolicyDocument;
+  services: RecommendationServices;
+  onSaved: (doc: PolicyDocument) => void;
+}) {
+  const saved = policyDoc.policy.manualPicks?.[scenarioKey] ?? [];
+  const [rows, setRows] = useState<PickRow[]>(() => [1, 2, 3].map((rank) => {
+    const p = saved.find((x) => x.rank === rank);
+    return { productNo: p ? String(p.productNo) : '', score: p ? String(p.score) : '' };
+  }));
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const sorted = [...products].sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const setRow = (i: number, patch: Partial<PickRow>) => { setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r))); setMessage(null); };
+
+  const save = async () => {
+    const picks: ManualPick[] = [];
+    for (const [i, r] of rows.entries()) {
+      if (!r.productNo) continue;
+      const score = Number(r.score);
+      if (r.score.trim() === '' || !Number.isFinite(score) || score < 0 || score > 100) { setMessage({ ok: false, text: `${i + 1}순위 점수는 0~100 사이로 입력해 주세요.` }); return; }
+      picks.push({ rank: (i + 1) as ManualPick['rank'], productNo: Number(r.productNo), score });
+    }
+    if (new Set(picks.map((p) => p.productNo)).size !== picks.length) { setMessage({ ok: false, text: '같은 상품을 두 순위에 지정할 수 없습니다.' }); return; }
+    const manualPicks = { ...policyDoc.policy.manualPicks };
+    if (picks.length) manualPicks[scenarioKey] = picks; else delete manualPicks[scenarioKey];
+    setSaving(true);
+    const res = await services.savePolicy({ policy: { ...policyDoc.policy, manualPicks }, expectedUpdatedAt: policyDoc.updatedAt });
+    setSaving(false);
+    if (res.ok) { setMessage({ ok: true, text: picks.length ? '저장했습니다. 고객 추천에도 바로 반영됩니다.' : '직권 지정을 해제했습니다.' }); onSaved(res.data); }
+    else setMessage({ ok: false, text: res.error.code === 'revision_conflict' ? '다른 곳에서 추천 기준이 바뀌었습니다. 새로고침 후 다시 저장해 주세요.' : res.error.message });
+  };
+
+  return (
+    <div style={{ padding: '12px 14px', marginBottom: 14, border: '1px solid #FCD34D', background: '#FFFBEB', borderRadius: 6, display: 'grid', gap: 8 }}>
+      <div style={{ fontWeight: 700, fontSize: 14 }}>관리자 직권 지정 <span style={{ fontWeight: 400, fontSize: 12, color: 'var(--muted, #777)' }}>— 지정한 순위는 알고리즘·예산과 무관하게 우선 반영됩니다 (품절·미진열, 고객이 뺀 상품만 제외). 빈 순위는 알고리즘이 채웁니다.</span></div>
+      {rows.map((r, i) => (
+        <div key={i} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+          <b style={{ width: 44 }}>{i + 1}순위</b>
+          <select
+            value={r.productNo}
+            onChange={(e) => setRow(i, { productNo: e.target.value })}
+            style={{ flex: '1 1 260px', minWidth: 0, border: '1px solid var(--line, #E6E1D8)', borderRadius: 6, padding: '6px 8px', background: '#FFF' }}
+          >
+            <option value="">지정 안 함 (알고리즘)</option>
+            {sorted.map((p) => (
+              <option key={p.productNo} value={p.productNo}>
+                {p.name} · {won(p.price)}{!p.display || !p.selling || p.soldOut ? ' (품절·미진열)' : ''}
+              </option>
+            ))}
+          </select>
+          <input
+            type="number" min={0} max={100} step={0.1} placeholder="점수"
+            value={r.score} disabled={!r.productNo}
+            onChange={(e) => setRow(i, { score: e.target.value })}
+            style={{ width: 90, border: '1px solid var(--line, #E6E1D8)', borderRadius: 6, padding: '6px 8px' }}
+          />
+          <span className="small muted">점</span>
+        </div>
+      ))}
+      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <button type="button" onClick={save} disabled={saving}
+          style={{ padding: '6px 16px', borderRadius: 6, border: 'none', background: 'var(--pine, #2D5A43)', color: '#FFF', fontWeight: 700, fontSize: 13, cursor: saving ? 'wait' : 'pointer' }}>
+          {saving ? '저장 중…' : '저장'}
+        </button>
+        {message && <span role="status" style={{ fontSize: 12, color: message.ok ? 'var(--pine, #2D5A43)' : '#DC2626' }}>{message.text}</span>}
+      </div>
     </div>
   );
 }

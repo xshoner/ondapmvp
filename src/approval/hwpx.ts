@@ -12,10 +12,10 @@ const TOTAL_WIDTH = 51000;
 
 // 화면 미리보기와 맞춘 표 서식: 셀 안쪽 여백(상하 6pt / 좌우 7.5pt), 한 줄 높이(11pt × 줄간격 180% ≈ 20pt), 행 최소 높이
 const CELL_PAD_X = 700;
-const CELL_PAD_Y = 400;
-const LINE_H = 1500; // 10pt × 150% 보다 약간 넉넉하게 추정
-const MIN_ROW_H = 2000;
-const PAGE_MARGIN_Y = 4252;
+const CELL_PAD_Y = 200;
+const LINE_H = 1350; // 10pt × 130% 보다 약간 넉넉하게 추정
+const MIN_ROW_H = 1700;
+const PAGE_MARGIN_Y = 3402; // 상하 12mm
 
 function escapeXml(str: string): string {
   if (!str) return '';
@@ -352,7 +352,7 @@ export async function generateApprovalHwpx(model: ApprovalDocumentModel): Promis
     bodyXmlParts.push(
       buildTableXml({
         colWidths,
-        rowHeights: [1700, 2600], // 직책 칸 / 서명 칸
+        rowHeights: [2000, 5000], // 직책 칸 7mm / 서명 칸 18mm (도장·서명이 들어가는 높이)
         rows: [headerRow, sigRow],
         totalWidth: stampTotalW,
         align: 'RIGHT',
@@ -494,7 +494,7 @@ export async function generateApprovalHwpx(model: ApprovalDocumentModel): Promis
     ...candidateRows.map((r) => {
       const image = images.get(r.candidate.productNo);
       if (image) {
-        const scale = Math.min(6500 / image.width, 4200 / image.height);
+        const scale = Math.min(6500 / image.width, 3200 / image.height);
         return {
           imageRef: `img_${r.candidate.productNo}`,
           imageWidth: Math.round(image.width * scale),

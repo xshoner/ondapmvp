@@ -38,6 +38,8 @@
 }
 
 * { box-sizing: border-box; }
+/* 제목·로고·숫자 글꼴도 본문과 같은 Noto Sans KR(굵게). 예전 명조(Hahmlet) 자리를 이름만 남겨 둔다. */
+:root { --font-serif: var(--font-sans); }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--paper);
@@ -51,7 +53,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 a { color: inherit; text-underline-offset: 3px; }
-h1, h2, h3, .serif { font-family: var(--font-serif), 'Nanum Myeongjo', serif; font-weight: 600; letter-spacing: -0.025em; }
+h1, h2, h3, .serif { font-family: var(--font-serif), sans-serif; font-weight: 700; letter-spacing: -0.025em; }
 h1 { font-size: 30px; line-height: 1.32; margin: 0; font-weight: 500; }
 h2 { font-size: 21px; line-height: 1.4; margin: 0; }
 h3 { font-size: 16px; line-height: 1.45; margin: 0; }
@@ -108,7 +110,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .mobile { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 0 20px 48px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; height: 60px; }
 .topbar .back { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; color: var(--muted); font-size: 14px; text-decoration: none; }
-.topbar .title { font-family: var(--font-serif), serif; font-size: 15px; font-weight: 600; }
+.topbar .title { font-family: var(--font-serif), sans-serif; font-size: 15px; font-weight: 700; }
 .brand { display: inline-flex; align-items: baseline; gap: 8px; font-family: var(--font-serif), serif; font-weight: 700; font-size: 22px; color: var(--ink); text-decoration: none; letter-spacing: -0.03em; }
 .brand small { font-family: var(--font-sans), sans-serif; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .brand-mark { display: inline-block; width: 9px; height: 9px; background: var(--seal); transform: rotate(45deg) translateY(-2px); border-radius: 1px; }

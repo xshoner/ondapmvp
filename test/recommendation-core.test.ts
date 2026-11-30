@@ -208,3 +208,23 @@ test('UI 가상 fixture는 공통 엔진과 일치하고 예산·오류·과거 
   assert.equal(f.errors.aiFailed.error.code, 'ai_failed');
   assert.equal(f.errors.saveConflict.error.code, 'revision_conflict');
 });
+
+test('관리자 직권 지정은 예산·자격과 무관하게 지정 순위에 들어가고 빈 순위는 알고리즘이 채운다', () => {
+  const policy = createDraftPolicy();
+  const request = { ...sampleRequest, budget: { mode: 'per_item', amount: 10000 } };
+  const products = [4000, 8000, 9500, 30000].map((price, i) => sampleProduct(i + 1, price));
+  const assessments = products.slice(0, 3).map((p) => sampleAssessment(p.productNo)); // 4번은 미검수·예산 초과
+  const key = `${request.event}:${request.relation}`;
+  const forced = parseRecommendationPolicy({ ...policy, manualPicks: { [key]: [{ rank: 1, productNo: 4, score: 99 }] } });
+  const base = evaluateRecommendation(products, assessments, request, policy);
+  const result = evaluateRecommendation(products, assessments, request, forced);
+  assert.equal(result.items[0].productNo, 4);
+  assert.equal(result.items[0].recommendationScore, 99);
+  assert.equal(result.items[0].manual, true);
+  assert.deepEqual(result.items.slice(1).map((i) => i.productNo), base.items.slice(0, 2).map((i) => i.productNo));
+  assert.deepEqual(result.items.map((i) => i.rank), [1, 2, 3]);
+  // 고객이 뺀 상품은 직권 지정이어도 넣지 않는다
+  const skipped = evaluateRecommendation(products, assessments, { ...request, excludedProductNos: [4] }, forced);
+  assert.ok(!skipped.items.some((i) => i.productNo === 4));
+  assert.throws(() => parseRecommendationPolicy({ ...policy, manualPicks: { [key]: [{ rank: 1, productNo: 4, score: 1 }, { rank: 1, productNo: 5, score: 1 }] } }), ContractError);
+});

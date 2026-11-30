@@ -26,14 +26,14 @@ function loadGoogleFont(family: string, weight: number, text: string): Promise<A
 
 type FontEntry = { name: string; data: ArrayBuffer; weight: 400 | 500 | 600 | 700; style: 'normal' };
 
-// 제목(명조)·본문(고딕) 두 벌을 받아 ImageResponse fonts 옵션으로
+// 제목(굵은 고딕 'Display')·본문(고딕) 두 벌을 받아 ImageResponse fonts 옵션으로
 export async function ogFonts(serifText: string, sansText: string): Promise<FontEntry[]> {
   const [serif, sans] = await Promise.all([
-    loadGoogleFont('Hahmlet', 600, serifText),
+    loadGoogleFont('Noto Sans KR', 700, serifText),
     loadGoogleFont('Noto Sans KR', 600, sansText),
   ]);
   const out: FontEntry[] = [];
-  if (serif) out.push({ name: 'Hahmlet', data: serif, weight: 600, style: 'normal' });
+  if (serif) out.push({ name: 'Display', data: serif, weight: 700, style: 'normal' });
   if (sans) out.push({ name: 'Noto Sans KR', data: sans, weight: 600, style: 'normal' });
   return out;
 }

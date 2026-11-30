@@ -1,4 +1,4 @@
-import { EVENT_IDS, FACTOR_IDS, PURPOSE_IDS, RELATION_IDS, SENDER_IDS, type FactorAssessment, type ProductAssessment, type RecommendationPolicy, type RecommendationRequest } from './contracts.ts';
+import { EVENT_IDS, FACTOR_IDS, PURPOSE_IDS, RELATION_IDS, SENDER_IDS, type FactorAssessment, type ManualPick, type ProductAssessment, type RecommendationPolicy, type RecommendationRequest } from './contracts.ts';
 
 export class ContractError extends Error {
   readonly code = 'invalid_input';
@@ -96,5 +96,23 @@ export function parseRecommendationPolicy(raw: unknown): RecommendationPolicy {
   const senderShift = values(v.senderShift, SENDER_IDS, 'senderShift', -20, 20);
   const purposeShift = values(v.purposeShift, PURPOSE_IDS, 'purposeShift', -20, 20);
   if (senderShift.unknown !== 0 || purposeShift.unknown !== 0) fail('unknown', '미입력 조건의 보정은 0이어야 합니다.');
-  return { version, eventBase: values(v.eventBase, EVENT_IDS, 'eventBase', 0, 100), relationShift: values(v.relationShift, RELATION_IDS, 'relationShift', -100, 100), senderShift, purposeShift, rarityWeights, minimumEvidenceCount, rarityBands, scoreWeights };
+  const policy: RecommendationPolicy = { version, eventBase: values(v.eventBase, EVENT_IDS, 'eventBase', 0, 100), relationShift: values(v.relationShift, RELATION_IDS, 'relationShift', -100, 100), senderShift, purposeShift, rarityWeights, minimumEvidenceCount, rarityBands, scoreWeights };
+  if (v.manualPicks !== undefined) policy.manualPicks = parseManualPicks(v.manualPicks);
+  return policy;
+}
+function parseManualPicks(raw: unknown): Record<string, ManualPick[]> {
+  const map = object(raw, 'manualPicks');
+  const result: Record<string, ManualPick[]> = {};
+  for (const [key, list] of Object.entries(map)) {
+    const [event, relation, extra] = key.split(':');
+    if (extra !== undefined || !EVENT_IDS.includes(event as never) || !RELATION_IDS.includes(relation as never)) fail('manualPicks', '직권 지정 시나리오를 확인해 주세요.');
+    if (!Array.isArray(list) || list.length > 3) fail('manualPicks', '직권 지정은 시나리오당 최대 3개입니다.');
+    const picks = list.map((item) => {
+      const p = object(item, 'manualPicks');
+      return { rank: number(p.rank, 'manualPicks.rank', 1, 3, true) as ManualPick['rank'], productNo: number(p.productNo, 'manualPicks.productNo', 1, Number.MAX_SAFE_INTEGER, true), score: number(p.score, 'manualPicks.score', 0, 100) };
+    });
+    if (new Set(picks.map((p) => p.rank)).size !== picks.length || new Set(picks.map((p) => p.productNo)).size !== picks.length) fail('manualPicks', '직권 지정의 순위·상품이 중복되었습니다.');
+    if (picks.length) result[key] = picks.sort((a, b) => a.rank - b.rank);
+  }
+  return result;
 }

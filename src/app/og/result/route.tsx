@@ -43,7 +43,7 @@ export async function GET(request: Request) {
             답례큐 답례 큐레이션
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Hahmlet', fontSize: 50, color: C.ink, lineHeight: 1.25, letterSpacing: -1.5 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Display', fontSize: 50, color: C.ink, lineHeight: 1.25, letterSpacing: -1.5 }}>
               <span>{`${eventName} 자리에 맞춘`}</span>
               <span>답례품</span>
             </div>
@@ -57,8 +57,8 @@ export async function GET(request: Request) {
             {score && (
               <div style={{ width: 136, height: 136, background: seal, borderRadius: 10, transform: 'rotate(-4deg)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8 }}>
                 <div style={{ flex: 1, height: '100%', border: '2px solid rgba(255,255,255,0.55)', borderRadius: 6, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
-                  <span style={{ fontFamily: 'Hahmlet', fontSize: 18 }}>추천점수</span>
-                  <span style={{ fontFamily: 'Hahmlet', fontSize: 58, lineHeight: 1 }}>{score}</span>
+                  <span style={{ fontFamily: 'Display', fontSize: 18 }}>추천점수</span>
+                  <span style={{ fontFamily: 'Display', fontSize: 58, lineHeight: 1 }}>{score}</span>
                 </div>
               </div>
             )}

@@ -59,7 +59,10 @@ export interface RecommendationPolicy {
   minimumEvidenceCount: number;
   rarityBands: { from: number; min: number; max: number }[]; // 모두 0~100 기준
   scoreWeights: { eventFit: number; priceValue: number };
+  // 관리자 직권 지정: 'event:relation' → 순위별 상품·점수. 알고리즘 결과보다 항상 우선한다.
+  manualPicks?: Record<string, ManualPick[]>;
 }
+export interface ManualPick { rank: 1 | 2 | 3; productNo: number; score: number }
 export interface RecommendationItem {
   slot?: 'standard' | 'practical' | 'formal';
   productNo: number;
@@ -79,6 +82,7 @@ export interface RecommendationItem {
   recommendationScore: number;
   rank: number;
   reasons: string[];
+  manual?: true; // 관리자 직권 지정 상품
 }
 export type ExclusionCode = 'invalid_product' | 'unavailable' | 'customer_excluded' | 'event_excluded' | 'unreviewed' | 'insufficient_evidence' | 'rarity_outside' | 'budget_exceeded';
 export interface RecommendationResponse {
